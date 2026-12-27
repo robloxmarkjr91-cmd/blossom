@@ -649,6 +649,7 @@
   // ---------- Load catalog from Firestore 'products' ----------
   async function loadCatalog() {
     try {
+      if (!auth.currentUser) await auth.signInAnonymously();
       const snap = await db.collection('products').where('active', '==', true).get();
       const grouped = {};
       snap.docs.forEach(doc => {
