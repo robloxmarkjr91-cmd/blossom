@@ -521,7 +521,7 @@
     logoutBtn.hidden = false;
     balanceBox.hidden = false;
 
-    const userRef = db.collection('users').doc(discordId);
+    const userRef = db.collection('kaira_points').doc(discordId);
     userRef.get().then(snap => {
       if (!snap.exists) return userRef.set({ discordId, points: 0, owned: [], createdAt: FieldValue.serverTimestamp() });
     }).catch(() => {});
@@ -612,7 +612,7 @@
   // ---------- Buying (transaction so points can't go negative) ----------
   async function buy(item) {
     if (!discordId) return;
-    const userRef = db.collection('users').doc(discordId);
+    const userRef = db.collection('kaira_points').doc(discordId);
     try {
       await db.runTransaction(async (tx) => {
         const snap = await tx.get(userRef);
