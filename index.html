@@ -354,8 +354,8 @@
   const KEY_LIFETIME_MS = 10 * 60 * 1000; // keys expire after 10 minutes
   const SESSION_KEY = 'blossom-discord-id';
 
-  // ---------- Catalog ----------
-  const CATALOG = {
+  // ---------- Sample catalog (reference only; the live store reads Firestore 'products') ----------
+  const SAMPLE_CATALOG = {
     Ranks: [
       { id: 'rank-bronze', name: 'Bronze Rank', tag: 'Rank', price: 300, desc: 'A warm welcome. Unlocks a bronze name color.' },
       { id: 'rank-silver', name: 'Silver Rank', tag: 'Rank', price: 800, desc: 'Silver name color plus priority chat.' },
@@ -393,7 +393,7 @@
   // Data layout:
   //   link_codes/{key}          { discordId, createdAt, used, usedAt }   (written by Kaira)
   //   discord_links/{discordId} { websiteUserId, linkedAt }
-  //   users/{discordId}         { points, owned: [itemId] }             (Kaira adds points here)
+  //   kaira_points/{discordId}  { points, owned: [itemId] }             (Kaira adds points here)
   firebase.initializeApp(FIREBASE_CONFIG);
   const auth = firebase.auth();
   const db = firebase.firestore();
@@ -421,7 +421,9 @@
   const keyInput = document.getElementById('keyInput');
   const loginSubmit = document.getElementById('loginSubmit');
   const loginMsg = document.getElementById('loginMsg');
-  let currentTab = Object.keys(CATALOG)[0];
+  const CATEGORY_ORDER = ['Ranks', 'Roles', 'Kits', 'Loot'];
+  let CATALOG = {};              // filled from Firestore 'products'
+  let currentTab = 'Ranks';
 
   document.getElementById('discordLink').href = DISCORD_URL;
 
@@ -521,7 +523,7 @@
     logoutBtn.hidden = false;
     balanceBox.hidden = false;
 
-    const userRef = db.collection('users').doc(discordId);
+    const userRef = db.collection('kaira_points').doc(discordId);
     userRef.get().then(snap => {
       if (!snap.exists) return userRef.set({ discordId, points: 0, owned: [], createdAt: FieldValue.serverTimestamp() });
     }).catch(() => {});
@@ -559,8 +561,9 @@
   function renderGrid() {
     gridEl.innerHTML = '';
     catTitle.textContent = currentTab;
-    catCount.textContent = `${CATALOG[currentTab].length} items`;
-    CATALOG[currentTab].forEach(item => {
+    const list = CATALOG[currentTab] || [];
+    catCount.textContent = `${list.length} items`;
+    list.forEach(item => {
       const owned = state.owned.includes(item.id);
       const card = document.createElement('article');
       card.className = 'product';
@@ -612,7 +615,7 @@
   // ---------- Buying (transaction so points can't go negative) ----------
   async function buy(item) {
     if (!discordId) return;
-    const userRef = db.collection('users').doc(discordId);
+    const userRef = db.collection('kaira_points').doc(discordId);
     try {
       await db.runTransaction(async (tx) => {
         const snap = await tx.get(userRef);
@@ -643,11 +646,45 @@
     });
   });
 
+  // ---------- Load catalog from Firestore 'products' ----------
+  async function loadCatalog() {
+    try {
+      const snap = await db.collection('products').where('active', '==', true).get();
+      const grouped = {};
+      snap.docs.forEach(doc => {
+        const d = doc.data();
+        if (!d.category) return;
+        (grouped[d.category] = grouped[d.category] || []).push({
+          id: doc.id,
+          name: d.name || doc.id,
+          tag: d.tag || d.category,
+          price: Number(d.price) || 0,
+          desc: d.desc || '',
+          order: Number(d.order) || 0
+        });
+      });
+
+      const next = {};
+      const cats = CATEGORY_ORDER.concat(Object.keys(grouped).filter(c => !CATEGORY_ORDER.includes(c)));
+      cats.forEach(cat => {
+        if (grouped[cat]) {
+          next[cat] = grouped[cat].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+        }
+      });
+      CATALOG = next;
+      if (!CATALOG[currentTab]) currentTab = Object.keys(CATALOG)[0] || currentTab;
+      renderAll();
+    } catch (err) {
+      showToast('Could not load the store items.');
+    }
+  }
+
   // ---------- Start ----------
   // Stay signed in on this browser if the Discord ID was saved
   const savedId = localStorage.getItem(SESSION_KEY);
   if (savedId) startSession(savedId);
   renderAll();
+  loadCatalog();
 </script>
 </body>
 </html>
