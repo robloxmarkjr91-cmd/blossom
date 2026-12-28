@@ -2,11 +2,11 @@
 // Copy these values from: Firebase console > Project settings > Your apps > SDK setup and configuration > Config.
 // These values are public and are safe to appear in the page. Security comes from the Firestore rules.
 const FIREBASE_CONFIG = {
-  apiKey: 'YOUR_API_KEY',
-  authDomain: 'YOUR_PROJECT.firebaseapp.com',
-  projectId: 'YOUR_PROJECT',
-  appId: 'YOUR_APP_ID'
-};
+  apiKey: 'AIzaSyAg7K10h0McavtL1NsykiUjVgACV7dOajo',
+  authDomain: 'blossom-5c538.firebaseapp.com',
+  projectId: 'blossom-5c538',
+  appId: '1:964856723916:web:12acd787f93f4937988569'
+  };
 
 firebase.initializeApp(FIREBASE_CONFIG);
 
