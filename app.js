@@ -487,10 +487,12 @@ function selectTab(cat) {
 // ---------- Start ----------
 document.querySelectorAll('.discord-nav').forEach((el) => { el.href = DISCORD_URL; });
 
-els.search.addEventListener('input', () => {
-  searchQuery = els.search.value.trim().toLowerCase();
-  renderGrid();
-});
+if (els.search) {
+  els.search.addEventListener('input', () => {
+    searchQuery = els.search.value.trim().toLowerCase();
+    renderGrid();
+  });
+}
 
 const savedId = localStorage.getItem(SESSION_KEY);
 if (savedId) startSession(savedId);
