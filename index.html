@@ -29,6 +29,17 @@
   .cat-tile b { display: block; font-size: 1.05rem; margin-bottom: 4px; }
   .cat-tile span { color: var(--muted); font-size: .8rem; }
 
+  /* One banner behind both the hero and the store */
+  .banner {
+    background:
+      linear-gradient(180deg, rgba(11, 12, 16, .55) 0%, rgba(11, 12, 16, .8) 100%),
+      url("blossom-smp.gif") center top / cover no-repeat,
+      var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+  .banner .hero { background: none; border-bottom: 0; }
+  .banner .shop-section { background: none; }
+
   /* Store head with search bar */
   #shop { padding-top: 40px; }
   .shop-head { flex-wrap: wrap; }
@@ -104,6 +115,7 @@
   </div>
 </header>
 
+<div class="banner">
 <section class="hero hero-center" id="top">
   <div class="wrap">
     <span class="eyebrow">Points from Discord giveaways</span>
@@ -144,6 +156,8 @@
     <p class="empty" id="emptyShop" hidden></p>
   </div>
 </section>
+
+</div>
 
 <section class="wrap account-strip" id="inventorySection">
   <div class="inventory">
