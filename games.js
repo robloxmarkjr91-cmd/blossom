@@ -3,14 +3,61 @@
 
 // ---------- Settings ----------
 const SESSION_KEY = 'blossom-discord-id';   // same key the store uses
-const MINI_GAME_MIN = 1;
-const MINI_GAME_MAX = 20;
-const MINI_GAME_COOLDOWN_MS = 10 * 60 * 1000;  // wait between plays (change as needed)
+const MINI_GAME_COOLDOWN_MS = 10 * 60 * 1000;  // shared wait between plays (change as needed)
 
+// Each game has its own reward table. "weight" is the chance: a higher weight means a more likely reward.
 const GAMES = [
-  { id: 'lucky-spin', name: 'Lucky Spin', tag: 'Spin', desc: 'Spin the wheel and see what you win.' },
-  { id: 'card-flip', name: 'Card Flip', tag: 'Cards', desc: 'Flip a card and reveal your reward.' },
-  { id: 'coin-toss', name: 'Coin Toss', tag: 'Coin', desc: 'Toss the coin and collect your points.' }
+  {
+    id: 'lucky-spin', name: 'Lucky Spin', tag: 'Spin',
+    desc: 'Spin the wheel. The big rewards are rare.',
+    outcomes: [
+      { points: 1, weight: 50 },
+      { points: 5, weight: 30 },
+      { points: 10, weight: 15 },
+      { points: 20, weight: 5 }
+    ]
+  },
+  {
+    id: 'treasure-chest', name: 'Treasure Chest', tag: 'Chest',
+    desc: 'Open a chest and see what is inside.',
+    outcomes: [
+      { points: 3, weight: 50 },
+      { points: 8, weight: 30 },
+      { points: 15, weight: 15 },
+      { points: 20, weight: 5 }
+    ]
+  },
+  {
+    id: 'coin-toss', name: 'Coin Toss', tag: 'Coin',
+    desc: 'Heads or tails. Even odds, two possible rewards.',
+    outcomes: [
+      { points: 2, weight: 50 },
+      { points: 10, weight: 50 }
+    ]
+  },
+  {
+    id: 'dice-roll', name: 'Dice Roll', tag: 'Dice',
+    desc: 'Roll the dice. Lower numbers come up more often.',
+    outcomes: [
+      { points: 1, weight: 30 },
+      { points: 2, weight: 25 },
+      { points: 3, weight: 20 },
+      { points: 4, weight: 12 },
+      { points: 5, weight: 8 },
+      { points: 6, weight: 5 }
+    ]
+  },
+  {
+    id: 'card-flip', name: 'Card Flip', tag: 'Cards',
+    desc: 'Flip a card. Every reward is equally likely.',
+    outcomes: [
+      { points: 1, weight: 1 },
+      { points: 2, weight: 1 },
+      { points: 3, weight: 1 },
+      { points: 4, weight: 1 },
+      { points: 5, weight: 1 }
+    ]
+  }
 ];
 
 // ---------- State ----------
@@ -38,6 +85,29 @@ function cooldownLeft() {
   return Math.max(0, lastPlayedAt + MINI_GAME_COOLDOWN_MS - Date.now());
 }
 
+// ---------- Reward helpers ----------
+function pickOutcome(game) {
+  const total = game.outcomes.reduce((sum, o) => sum + o.weight, 0);
+  let roll = Math.random() * total;
+  for (const o of game.outcomes) {
+    roll -= o.weight;
+    if (roll < 0) return o.points;
+  }
+  return game.outcomes[game.outcomes.length - 1].points;
+}
+
+function rangeText(game) {
+  const pts = game.outcomes.map(o => o.points);
+  return `${Math.min(...pts)}-${Math.max(...pts)}`;
+}
+
+function oddsText(game) {
+  const total = game.outcomes.reduce((sum, o) => sum + o.weight, 0);
+  return game.outcomes
+    .map(o => `${o.points} pts ${Math.round((o.weight / total) * 100)}%`)
+    .join(' · ');
+}
+
 // ---------- Rendering ----------
 function buildCards() {
   els.games.innerHTML = '';
@@ -49,9 +119,10 @@ function buildCards() {
       <div class="card-body">
         <h3>${g.name}</h3>
         <p>${g.desc}</p>
+        <div class="odds">Odds: ${oddsText(g)}</div>
         <div class="reveal" id="reveal-${g.id}">?</div>
         <div class="card-foot">
-          <div class="price">${MINI_GAME_MIN}-${MINI_GAME_MAX}<small> pts</small></div>
+          <div class="price">${rangeText(g)}<small> pts</small></div>
           <button class="btn btn-primary btn-sm play-btn" type="button">Play</button>
         </div>
       </div>`;
@@ -81,16 +152,12 @@ function render() {
 }
 
 // ---------- Playing ----------
-function randomReward() {
-  return Math.floor(Math.random() * (MINI_GAME_MAX - MINI_GAME_MIN + 1)) + MINI_GAME_MIN;
-}
-
-function animateReveal(el, final) {
+function animateReveal(game, el, final) {
   return new Promise((resolve) => {
     el.classList.remove('done');
     let n = 0;
     const timer = setInterval(() => {
-      el.textContent = randomReward();
+      el.textContent = pickOutcome(game);
       n++;
       if (n >= 12) {
         clearInterval(timer);
@@ -125,7 +192,7 @@ async function play(game) {
         blocked = true;
         return;
       }
-      earned = randomReward();
+      earned = pickOutcome(game);
       tx.set(userRef, {
         points: (Number(d.points) || 0) + earned,
         lastGamePlayedAt: Date.now()
@@ -137,8 +204,8 @@ async function play(game) {
       return;
     }
 
-    await animateReveal(reveal, earned);
-    showToast(`You earned ${earned} points!`);
+    await animateReveal(game, reveal, earned);
+    showToast(`${game.name}: you earned ${earned} points!`);
   } catch (err) {
     console.error(err);
     showToast('Could not play right now. Please try again.');
