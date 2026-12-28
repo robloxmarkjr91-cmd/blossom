@@ -19,6 +19,7 @@ let unsubscribeUser = null;
 let unsubscribeOrders = null;
 let CATALOG = {};            // { category: [items] } loaded from Firestore 'products'
 let currentTab = 'All';
+let searchQuery = '';        // text typed in the search bar
 
 // ---------- Helpers ----------
 const $ = (id) => document.getElementById(id);
@@ -29,7 +30,7 @@ const els = {
   modal: $('loginModal'), closeModal: $('closeModal'), loginForm: $('loginForm'),
   keyInput: $('keyInput'), loginSubmit: $('loginSubmit'), loginMsg: $('loginMsg'),
   statItems: $('statItems'), statCats: $('statCats'), statOwned: $('statOwned'),
-  mcBox: $('mcBox'), mcInput: $('mcInput'), mcSave: $('mcSave')
+  mcBox: $('mcBox'), mcInput: $('mcInput'), mcSave: $('mcSave'), search: $('searchInput')
 };
 
 function esc(value) {
@@ -387,14 +388,19 @@ function renderTabs() {
 }
 
 function renderGrid() {
-  const list = currentTab === 'All' ? allItems() : (CATALOG[currentTab] || []);
+  const tabItems = currentTab === 'All' ? allItems() : (CATALOG[currentTab] || []);
+  const list = searchQuery
+    ? tabItems.filter(i => [i.name, i.desc, i.tag, i.category].some(v => String(v).toLowerCase().includes(searchQuery)))
+    : tabItems;
   const delivered = deliveredIds();
   const pending = pendingIds();
   els.catCount.textContent = `${currentTab}: ${list.length} item${list.length === 1 ? '' : 's'}`;
 
   els.grid.innerHTML = '';
   els.emptyShop.hidden = list.length > 0;
-  els.emptyShop.textContent = `No ${currentTab.toLowerCase()} yet. Check back soon.`;
+  els.emptyShop.textContent = searchQuery
+    ? `No items match "${searchQuery}".`
+    : `No ${currentTab.toLowerCase()} yet. Check back soon.`;
 
   list.forEach((item) => {
     const card = document.createElement('article');
@@ -480,6 +486,11 @@ function selectTab(cat) {
 
 // ---------- Start ----------
 document.querySelectorAll('.discord-nav').forEach((el) => { el.href = DISCORD_URL; });
+
+els.search.addEventListener('input', () => {
+  searchQuery = els.search.value.trim().toLowerCase();
+  renderGrid();
+});
 
 const savedId = localStorage.getItem(SESSION_KEY);
 if (savedId) startSession(savedId);
