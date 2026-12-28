@@ -556,6 +556,33 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
   .grid .pending-tag { font-size: .6rem; padding: 2px 6px; }
 }
 
+/* Page tabs in the top bar (Store, Mini Games, How it works, FAQ) */
+.nav-links {
+  gap: 6px; padding: 4px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 999px;
+}
+.nav-links a {
+  padding: 7px 14px; border-radius: 999px; color: var(--muted);
+  transition: background .2s ease, color .2s ease;
+  white-space: nowrap;
+}
+.nav-links a:hover { background: var(--surface-2); color: var(--text); }
+.nav-links a::after { display: none; }
+.nav-links a.active-link {
+  background: var(--text); color: var(--bg) !important; font-weight: 700;
+}
+
+/* Phone: keep the page tabs visible in their own row, scrollable if needed */
+@media (max-width: 760px) {
+  .nav-inner { flex-wrap: wrap; row-gap: 10px; min-height: 0; padding-top: 10px; padding-bottom: 10px; }
+  .nav-links {
+    display: flex; order: 3; width: 100%; margin-right: 0;
+    overflow-x: auto; scrollbar-width: none; justify-content: space-between;
+  }
+  .nav-links::-webkit-scrollbar { display: none; }
+  .nav-links a { flex: 1 0 auto; text-align: center; font-size: .85rem; padding: 7px 10px; }
+}
+
 /* Reduced motion: keep the page static */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
