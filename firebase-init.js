@@ -18,4 +18,4 @@ const FieldValue = firebase.firestore.FieldValue;
 //   products/{itemId}         { name, category, price, desc, tag, active, order }   (managed in the console)
 //   link_codes/{key}          { discordId, createdAt, used, usedBy, usedAt }        (written by Kaira)
 //   discord_links/{discordId} { websiteUserId, linkedAt }
-//   kaira_points/{discordId}  { points, owned: [itemId] }                           (Kaira adds points here)
+//   users/{discordId}  { points, owned: [itemId] }                           (Kaira adds points here)
