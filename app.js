@@ -18,7 +18,7 @@ let orders = [];                                                              //
 let unsubscribeUser = null;
 let unsubscribeOrders = null;
 let CATALOG = {};            // { category: [items] } loaded from Firestore 'products'
-let currentTab = 'Ranks';
+let currentTab = 'All';
 
 // ---------- Helpers ----------
 const $ = (id) => document.getElementById(id);
@@ -371,12 +371,12 @@ function categoryList() {
 }
 
 function renderTabs() {
-  const categories = categoryList();
+  const categories = ['All'].concat(categoryList());
   if (!categories.includes(currentTab)) currentTab = categories[0];
 
   els.tabs.innerHTML = '';
   categories.forEach((cat) => {
-    const count = (CATALOG[cat] || []).length;
+    const count = cat === 'All' ? allItems().length : (CATALOG[cat] || []).length;
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'tab' + (cat === currentTab ? ' active' : '');
@@ -387,7 +387,7 @@ function renderTabs() {
 }
 
 function renderGrid() {
-  const list = CATALOG[currentTab] || [];
+  const list = currentTab === 'All' ? allItems() : (CATALOG[currentTab] || []);
   const delivered = deliveredIds();
   const pending = pendingIds();
   els.catCount.textContent = `${currentTab}: ${list.length} item${list.length === 1 ? '' : 's'}`;
