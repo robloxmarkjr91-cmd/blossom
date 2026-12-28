@@ -313,3 +313,23 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Pending orders and Minecraft username */
+.pending-tag {
+  color: #f5b971; font-weight: 700; font-size: .85rem;
+  background: rgba(245, 185, 113, .12); border: 1px solid rgba(245, 185, 113, .35);
+  border-radius: 999px; padding: 4px 12px; white-space: nowrap;
+}
+.inv-list li .pending-tag { font-size: .8rem; }
+.mc-box {
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  padding: 16px; margin-bottom: 22px;
+}
+.mc-box label { display: block; font-size: .85rem; color: var(--muted); font-weight: 600; margin-bottom: 8px; }
+.mc-row { display: flex; gap: 8px; }
+.mc-row input {
+  flex: 1; min-width: 0; background: var(--surface); border: 1px solid var(--border); color: var(--text);
+  border-radius: 10px; padding: 10px 12px;
+}
+.mc-row input:focus { outline: none; border-color: var(--accent); }
+.mc-hint { font-size: .8rem; margin-top: 8px; }
