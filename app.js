@@ -6,10 +6,15 @@ const KEY_LIFETIME_MS = 10 * 60 * 1000;     // link keys expire after 10 minutes
 const SESSION_KEY = 'blossom-discord-id';   // remembers the logged-in Discord ID in this browser
 const CATEGORY_ORDER = ['Ranks', 'Roles', 'Kits', 'Loot', 'Others'];
 
+// Mini games: each play gives a random number of points in this range
+const MINI_GAME_MIN = 1;
+const MINI_GAME_MAX = 20;
+const MINI_GAME_COOLDOWN_MS = 10 * 60 * 1000;  // wait 10 minutes between plays (change as needed)
+
 // ---------- State ----------
 let discordId = null;
-let state = { points: 0, owned: [], minecraftName: '' };  // from users/{discordId}
-let orders = [];                                           // from orders where discordId == you
+let state = { points: 0, owned: [], minecraftName: '', lastGamePlayedAt: 0 };  // from users/{discordId}
+let orders = [];                                                              // orders where discordId == you
 let unsubscribeUser = null;
 let unsubscribeOrders = null;
 let CATALOG = {};            // { category: [items] } loaded from Firestore 'products'
@@ -44,14 +49,14 @@ function allItems() {
   return Object.values(CATALOG).flat();
 }
 
-// Delivered items: legacy owned list plus orders the admin marked delivered
+// Items the player owns: instant items plus Minecraft orders marked delivered
 function deliveredIds() {
-  const legacy = Array.isArray(state.owned) ? state.owned : [];
+  const owned = Array.isArray(state.owned) ? state.owned : [];
   const delivered = orders.filter(o => o.status === 'delivered').map(o => o.itemId);
-  return [...new Set([...legacy, ...delivered])];
+  return [...new Set([...owned, ...delivered])];
 }
 
-// Items bought but not delivered yet
+// Minecraft items bought but not delivered yet
 function pendingIds() {
   return orders.filter(o => o.status === 'pending').map(o => o.itemId);
 }
@@ -89,6 +94,7 @@ async function loadCatalog() {
     const grouped = {};
     snap.docs.forEach((doc) => {
       const d = doc.data();
+      if (d.type === 'game') return;  // mini games live on games.html
       const category = String(d.category || '').trim() || 'Others';
       (grouped[category] = grouped[category] || []).push({
         id: doc.id,
@@ -97,7 +103,11 @@ async function loadCatalog() {
         tag: d.tag || category,
         price: Number(d.price) || 0,
         desc: d.desc || '',
-        order: Number(d.order) || 0
+        order: Number(d.order) || 0,
+        // type: 'game' for mini games, otherwise a purchasable item
+        type: d.type === 'game' ? 'game' : 'item',
+        // delivery: 'minecraft' goes to Pending until you deliver it; 'instant' is added right away
+        delivery: d.delivery === 'instant' ? 'instant' : 'minecraft'
       });
     });
 
@@ -204,6 +214,7 @@ function startSession(id) {
     state.points = Number(d.points) || 0;
     state.owned = Array.isArray(d.owned) ? d.owned : [];
     state.minecraftName = d.minecraftName || '';
+    state.lastGamePlayedAt = Number(d.lastGamePlayedAt) || 0;
     renderAll();
   }, () => showToast('Could not load your points. Please refresh.'));
 
@@ -220,7 +231,7 @@ function stopSession() {
   discordId = null;
   if (unsubscribeUser) { unsubscribeUser(); unsubscribeUser = null; }
   if (unsubscribeOrders) { unsubscribeOrders(); unsubscribeOrders = null; }
-  state = { points: 0, owned: [], minecraftName: '' };
+  state = { points: 0, owned: [], minecraftName: '', lastGamePlayedAt: 0 };
   orders = [];
   renderAll();
 }
@@ -242,12 +253,14 @@ els.mcSave.addEventListener('click', async () => {
   }
 });
 
-// ---------- Buying: creates a pending order, deducts points ----------
+// ---------- Buying ----------
+// Minecraft items: deduct points and create a pending order for you to deliver.
+// Instant items: deduct points and add the item to the player's owned list right away.
 async function buy(item) {
   if (!discordId) return openLogin();
   if (deliveredIds().includes(item.id)) return showToast('You already own this item.');
   if (pendingIds().includes(item.id)) return showToast('This item is already pending delivery.');
-  if (!state.minecraftName) {
+  if (item.delivery === 'minecraft' && !state.minecraftName) {
     showToast('Enter your Minecraft username first.');
     els.mcInput.focus();
     return;
@@ -264,19 +277,31 @@ async function buy(item) {
       const points = Number((snap.data() || {}).points) || 0;
       if (points < item.price) throw new Error('POOR');
 
-      tx.set(userRef, { points: points - item.price }, { merge: true });
-      tx.set(orderRef, {
-        discordId,
-        itemId: item.id,
-        itemName: item.name,
-        category: item.category,
-        price: item.price,
-        minecraftName: state.minecraftName,
-        status: 'pending',
-        createdAt: FieldValue.serverTimestamp()
-      });
+      if (item.delivery === 'minecraft') {
+        tx.set(userRef, { points: points - item.price }, { merge: true });
+        tx.set(orderRef, {
+          discordId,
+          itemId: item.id,
+          itemName: item.name,
+          category: item.category,
+          price: item.price,
+          minecraftName: state.minecraftName,
+          status: 'pending',
+          createdAt: FieldValue.serverTimestamp()
+        });
+      } else {
+        tx.set(userRef, {
+          points: points - item.price,
+          owned: FieldValue.arrayUnion(item.id)
+        }, { merge: true });
+      }
     });
-    showToast(`${item.name} ordered. It will be delivered to ${state.minecraftName}.`);
+
+    if (item.delivery === 'minecraft') {
+      showToast(`${item.name} ordered. It will be delivered to ${state.minecraftName}.`);
+    } else {
+      showToast(`Added ${item.name} to your inventory.`);
+    }
   } catch (err) {
     if (err.message === 'POOR') {
       showToast('Not enough points. Check your balance and try again.');
@@ -284,6 +309,41 @@ async function buy(item) {
       console.error(err);
       showToast('Purchase failed. Please try again.');
     }
+  }
+}
+
+// ---------- Mini games: random 1 to 20 points per play, with a cooldown ----------
+async function playGame() {
+  if (!discordId) return openLogin();
+
+  const userRef = db.collection('users').doc(discordId);
+  let earned = 0;
+  let waitMs = 0;
+  try {
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(userRef);
+      const d = snap.data() || {};
+      const last = Number(d.lastGamePlayedAt) || 0;
+      const remaining = last + MINI_GAME_COOLDOWN_MS - Date.now();
+      if (remaining > 0) {
+        waitMs = remaining;
+        return;
+      }
+      earned = Math.floor(Math.random() * (MINI_GAME_MAX - MINI_GAME_MIN + 1)) + MINI_GAME_MIN;
+      tx.set(userRef, {
+        points: (Number(d.points) || 0) + earned,
+        lastGamePlayedAt: Date.now()
+      }, { merge: true });
+    });
+
+    if (waitMs > 0) {
+      showToast(`Play again in ${Math.ceil(waitMs / 60000)} min.`);
+    } else {
+      showToast(`You earned ${earned} points!`);
+    }
+  } catch (err) {
+    console.error(err);
+    showToast('Could not play right now. Please try again.');
   }
 }
 
@@ -340,13 +400,21 @@ function renderGrid() {
     const card = document.createElement('article');
     card.className = 'card';
 
+    let priceHtml;
     let action;
-    if (delivered.includes(item.id)) {
-      action = '<span class="owned">Owned</span>';
-    } else if (pending.includes(item.id)) {
-      action = '<span class="pending-tag">Pending</span>';
+
+    if (item.type === 'game') {
+      priceHtml = `<div class="price">${MINI_GAME_MIN}-${MINI_GAME_MAX}<small> pts</small></div>`;
+      action = `<button class="btn btn-primary btn-sm" type="button">${discordId ? 'Play' : 'Log in'}</button>`;
     } else {
-      action = `<button class="btn btn-primary btn-sm" type="button">${discordId ? 'Buy' : 'Log in'}</button>`;
+      priceHtml = `<div class="price">${item.price}<small> pts</small></div>`;
+      if (delivered.includes(item.id)) {
+        action = '<span class="owned">Owned</span>';
+      } else if (pending.includes(item.id)) {
+        action = '<span class="pending-tag">Pending</span>';
+      } else {
+        action = `<button class="btn btn-primary btn-sm" type="button">${discordId ? 'Buy' : 'Log in'}</button>`;
+      }
     }
 
     card.innerHTML = `
@@ -355,13 +423,19 @@ function renderGrid() {
         <h3>${esc(item.name)}</h3>
         <p>${esc(item.desc)}</p>
         <div class="card-foot">
-          <div class="price">${item.price}<small> pts</small></div>
+          ${priceHtml}
           ${action}
         </div>
       </div>`;
 
     const btn = card.querySelector('button');
-    if (btn) btn.addEventListener('click', () => (discordId ? buy(item) : openLogin()));
+    if (btn) {
+      btn.addEventListener('click', () => {
+        if (!discordId) return openLogin();
+        if (item.type === 'game') return playGame();
+        buy(item);
+      });
+    }
     els.grid.appendChild(card);
   });
 }
@@ -383,7 +457,7 @@ function renderInventory() {
   orders.filter(o => o.status === 'pending').forEach((o) => {
     addRow(o.itemName || o.itemId, 'Pending', 'pending-tag');
   });
-  deliveredIds().forEach((id) => addRow(nameOf(id), 'Delivered', 'owned'));
+  deliveredIds().forEach((id) => addRow(nameOf(id), 'Owned', 'owned'));
 
   const total = els.inv.children.length;
   els.emptyInv.hidden = total > 0;

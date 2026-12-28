@@ -333,3 +333,13 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 }
 .mc-row input:focus { outline: none; border-color: var(--accent); }
 .mc-hint { font-size: .8rem; margin-top: 8px; }
+
+/* Mini games page */
+.active-link { color: var(--text) !important; }
+.status { margin-top: 16px; color: var(--accent-2); font-weight: 600; }
+.reveal {
+  min-height: 64px; display: grid; place-items: center; margin-top: 14px;
+  border: 1px dashed var(--border); border-radius: 12px;
+  font-size: 1.9rem; font-weight: 800; color: var(--muted);
+}
+.reveal.done { border-style: solid; border-color: var(--accent); color: var(--accent-2); }

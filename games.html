@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0c10">
+<title>Blossom Mini Games | Earn 1 to 20 Points</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="announce">Play mini games to earn 1 to 20 points. Log in on the store page first.</div>
+
+<header class="topbar">
+  <div class="wrap nav-inner">
+    <a class="brand" href="index.html"><span class="brand-mark">B</span>Blossom Store</a>
+    <nav class="nav-links">
+      <a href="index.html">Store</a>
+      <a href="games.html" class="active-link">Mini Games</a>
+    </nav>
+    <div class="nav-actions">
+      <div class="balance" id="balanceBox" hidden>Points <strong id="points">0</strong></div>
+      <a class="btn btn-primary" id="loginLink" href="index.html">Log in</a>
+    </div>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap">
+    <span class="eyebrow">Mini games</span>
+    <h1>Play to earn <span class="grad">1 to 20 points</span></h1>
+    <p class="lead">Each play gives a random reward. You can play again after a short wait.</p>
+    <p class="status" id="status"></p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="grid" id="games"></div>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <div class="copy">© Blossom Store. All rights reserved.</div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script src="firebase-init.js"></script>
+<script src="games.js"></script>
+</body>
+</html>
