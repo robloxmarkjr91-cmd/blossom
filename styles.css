@@ -359,3 +359,175 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 .card.rainbow .card-foot { border-top-color: rgba(255, 255, 255, .25); }
 .card.rainbow .reveal { border-color: rgba(255, 255, 255, .6); }
 .card.rainbow .reveal.done { border-color: #fff; }
+
+/* ==========================================================
+   Animations
+   ========================================================== */
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(18px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: scale(.92) translateY(10px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes slide-right {
+  from { opacity: 0; transform: translateX(-14px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes drift {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(-3%, 4%, 0) scale(1.08); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes gradient-shift {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+@keyframes glow-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 92, 147, .45); }
+  50%      { box-shadow: 0 0 0 10px rgba(255, 92, 147, 0); }
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-3px); }
+}
+@keyframes spin-slow {
+  to { transform: rotate(360deg); }
+}
+@keyframes rainbow-flow {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 300% 50%; }
+}
+@keyframes blink-dot {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: .35; }
+}
+
+/* Hero: glowing backdrop and staggered entrance */
+.hero::before {
+  content: ""; position: absolute; inset: -20%; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(420px 260px at 20% 30%, rgba(255, 92, 147, .14), transparent 70%),
+    radial-gradient(380px 240px at 80% 70%, rgba(255, 143, 184, .10), transparent 70%);
+  animation: drift 14s ease-in-out infinite;
+}
+.hero > .wrap { position: relative; z-index: 1; }
+.hero .eyebrow,
+.hero h1,
+.hero .lead,
+.hero .hero-actions,
+.hero .stats,
+.hero .cat-tiles {
+  animation: rise .7s cubic-bezier(.2, .7, .2, 1) backwards;
+}
+.hero .eyebrow     { animation-delay: .05s; }
+.hero h1           { animation-delay: .15s; }
+.hero .lead        { animation-delay: .25s; }
+.hero .hero-actions { animation-delay: .35s; }
+.hero .stats       { animation-delay: .45s; }
+.hero .cat-tiles   { animation-delay: .55s; }
+
+/* Moving gradient on highlighted words */
+.grad {
+  background-size: 200% 200%;
+  animation: gradient-shift 6s ease-in-out infinite;
+}
+
+/* Brand mark gently floats */
+.brand-mark { animation: float 4s ease-in-out infinite; }
+
+/* Login button pulses to draw attention */
+#heroLogin { animation: glow-pulse 2.4s ease-out infinite; }
+
+/* Buttons: smooth lift on hover */
+.btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 8px 22px rgba(255, 92, 147, .3); }
+.btn-ghost:hover { transform: translateY(-1px); }
+
+/* Nav links: animated underline */
+.nav-links a { position: relative; }
+.nav-links a::after {
+  content: ""; position: absolute; left: 0; bottom: -6px; height: 2px; width: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  transform: scaleX(0); transform-origin: left; transition: transform .25s ease;
+}
+.nav-links a:hover::after { transform: scaleX(1); }
+
+/* Category tiles: staggered rise, lift and glow on hover */
+.cat-tile { animation: rise .6s cubic-bezier(.2, .7, .2, 1) backwards; }
+.cat-tile:nth-child(1) { animation-delay: .6s; }
+.cat-tile:nth-child(2) { animation-delay: .68s; }
+.cat-tile:nth-child(3) { animation-delay: .76s; }
+.cat-tile:nth-child(4) { animation-delay: .84s; }
+.cat-tile:nth-child(5) { animation-delay: .92s; }
+.cat-tile:hover { box-shadow: 0 14px 34px rgba(255, 92, 147, .18); }
+.cat-tile b { transition: color .2s ease; }
+.cat-tile:hover b { color: var(--accent-2); }
+
+/* Shop cards: staggered entrance (backwards fill keeps hover transform working) */
+.grid .card { animation: rise .5s cubic-bezier(.2, .7, .2, 1) backwards; }
+.grid .card:nth-child(1)  { animation-delay: .02s; }
+.grid .card:nth-child(2)  { animation-delay: .08s; }
+.grid .card:nth-child(3)  { animation-delay: .14s; }
+.grid .card:nth-child(4)  { animation-delay: .20s; }
+.grid .card:nth-child(5)  { animation-delay: .26s; }
+.grid .card:nth-child(6)  { animation-delay: .32s; }
+.grid .card:nth-child(n+7) { animation-delay: .36s; }
+.card-thumb span { animation: float 3.6s ease-in-out infinite; }
+
+/* Tabs: slide in and a soft pop on the active tab */
+.tab { animation: fade-in .4s ease backwards; }
+.tab.active { animation: pop-in .3s cubic-bezier(.2, .7, .2, 1); }
+.tab .count { transition: background .2s ease; }
+
+/* Inventory and step cards */
+.inv-list li { animation: slide-right .35s ease backwards; }
+.inv-list li:nth-child(2) { animation-delay: .05s; }
+.inv-list li:nth-child(3) { animation-delay: .10s; }
+.inv-list li:nth-child(4) { animation-delay: .15s; }
+.inv-list li:nth-child(n+5) { animation-delay: .2s; }
+.pending-tag { animation: blink-dot 2s ease-in-out infinite; }
+.how-line > div { transition: background .25s ease; }
+.how-line > div:hover { background: var(--surface-2); }
+.how-line .num { display: inline-block; transition: transform .3s ease; }
+.how-line > div:hover .num { transform: translateX(4px); }
+.step, .faq details { transition: border-color .2s ease, transform .2s ease; }
+
+/* FAQ: smooth open */
+.faq details[open] { border-color: rgba(255, 92, 147, .35); }
+.faq details[open] p { animation: fade-in .35s ease; }
+.faq summary::after { transition: transform .2s ease; display: inline-block; }
+
+/* Modal: fade the backdrop and pop the card in */
+.modal { animation: fade-in .25s ease; }
+.modal-card { animation: pop-in .3s cubic-bezier(.2, .7, .2, 1); }
+.modal-close { transition: transform .2s ease, color .2s ease; }
+.modal-close:hover { transform: rotate(90deg); }
+
+/* Toast: slide up from below (uses existing .show class) */
+.toast { transition: opacity .35s ease, transform .35s cubic-bezier(.2, .7, .2, 1); }
+
+/* Reveal result on the mini games page */
+.reveal.done { animation: pop-in .45s cubic-bezier(.2, .9, .3, 1.2); }
+
+/* Rare rainbow card: flowing colors */
+.card.rainbow {
+  background-size: 300% 300%;
+  animation: rise .5s cubic-bezier(.2, .7, .2, 1) backwards, rainbow-flow 8s linear infinite;
+}
+
+/* Reduced motion: keep the page static */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: .01ms !important;
+  }
+}
