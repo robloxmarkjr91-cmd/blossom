@@ -31,11 +31,18 @@
 
   /* One banner behind both the hero and the store */
   .banner {
-    background:
-      linear-gradient(180deg, rgba(11, 12, 16, .55) 0%, rgba(11, 12, 16, .8) 100%),
-      url("blossom-smp.gif") center top / contain no-repeat,
-      var(--bg);
+    background: var(--bg);
     border-bottom: 1px solid var(--border);
+  }
+  /* The Blossom SMP image as its own banner: whole, unstretched, unzoomed */
+  .banner-img {
+    display: block; width: 100%; max-width: 640px; height: auto;
+    margin: 28px auto 0; border-radius: 18px;
+    border: 1px solid var(--border);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, .45);
+  }
+  @media (max-width: 600px) {
+    .banner-img { margin-top: 16px; border-radius: 14px; }
   }
   .banner .hero { background: none; border-bottom: 0; }
   .banner .shop-section { background: none; }
@@ -116,6 +123,7 @@
 </header>
 
 <div class="banner">
+<div class="wrap"><img class="banner-img" src="blossom-smp.gif" alt="Blossom SMP"></div>
 <section class="hero hero-center" id="top">
   <div class="wrap">
     <span class="eyebrow">Points from Discord giveaways</span>
