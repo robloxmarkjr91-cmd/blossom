@@ -95,7 +95,7 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
   padding: 84px 0 64px;
   background:
     linear-gradient(180deg, rgba(11, 12, 16, .55) 0%, rgba(11, 12, 16, .78) 100%),
-    url("blossom-smp.gif") center / cover no-repeat,
+    url("blossom-smp.gif") center top / contain no-repeat,
     var(--bg);
   border-bottom: 1px solid var(--border);
 }
@@ -384,7 +384,7 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 }
 @keyframes drift {
   0%   { transform: translate3d(0, 0, 0) scale(1); }
-  50%  { transform: translate3d(-3%, 4%, 0) scale(1.08); }
+  50%  { transform: translate3d(-3%, 4%, 0); }
   100% { transform: translate3d(0, 0, 0) scale(1); }
 }
 @keyframes gradient-shift {
