@@ -1,7 +1,7 @@
 // Blossom Store logic. Firebase is set up in firebase-init.js (loaded first).
 
 // ---------- Settings ----------
-const DISCORD_URL = 'https://discord.gg/YOUR-INVITE';
+const DISCORD_URL = 'https://discord.gg/A58QeXmEKx';
 const KEY_LIFETIME_MS = 10 * 60 * 1000;     // link keys expire after 10 minutes
 const SESSION_KEY = 'blossom-discord-id';   // remembers the logged-in Discord ID in this browser
 const CATEGORY_ORDER = ['Ranks', 'Roles', 'Kits', 'Loot', 'Others'];
@@ -175,7 +175,7 @@ els.logoutBtn.addEventListener('click', () => {
 function startSession(id) {
   discordId = id;
 
-  const userRef = db.collection('kaira_points').doc(id);
+  const userRef = db.collection('users').doc(id);
   userRef.get()
     .then((snap) => {
       if (!snap.exists) return userRef.set({ discordId: id, points: 0, owned: [] }, { merge: true });
@@ -206,7 +206,7 @@ function stopSession() {
 async function buy(item) {
   if (!discordId) return openLogin();
 
-  const userRef = db.collection('kaira_points').doc(discordId);
+  const userRef = db.collection('users').doc(discordId);
   try {
     await db.runTransaction(async (tx) => {
       const snap = await tx.get(userRef);
