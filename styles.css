@@ -537,13 +537,19 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 .grid .card p { min-height: 3em; }
 .grid .card-foot { margin-top: auto; }
 
+/* Product cards: the Blossom SMP image fills the top of every card (whole image, no zoom) */
+.grid .card-thumb {
+  background: #0b0c10 url("blossom-smp.gif") center / contain no-repeat;
+  border-bottom: 1px solid var(--border);
+}
+
 /* Phone: three cards per row, all the same size */
 @media (max-width: 600px) {
   .grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
   }
-  .grid .card-thumb { height: 64px; }
+  .grid .card-thumb { height: 84px; }
   .grid .card-thumb span { font-size: .55rem; letter-spacing: .08em; padding: 3px 7px; }
   .grid .card-body { padding: 8px; gap: 4px; }
   .grid .card h3 { font-size: .8rem; line-height: 1.25; min-height: 2.5em; }
