@@ -6,8 +6,8 @@ const SESSION_KEY = 'blossom-discord-id';        // same key the store uses
 const GAME_COOLDOWN_MS = 5 * 60 * 60 * 1000;     // each game can be played once every 5 hours
 const DAILY_PLAY_LIMIT = 10;                     // total plays per player per day (local date)
 
-// Price in points to unlock a locked game. Games marked free cost 0.
-const TIER_PRICE = { low: 50, mid: 100, even: 100, coin: 150, high: 200, rare: 300, jackpot: 500 };
+// All games are free. Set a tier price above 0 to make games locked again.
+const TIER_PRICE = { low: 0, mid: 0, even: 0, coin: 0, high: 0, rare: 0, jackpot: 0 };
 
 // ---------- Reward tables ----------
 // "weight" is the chance: a higher weight means a more likely reward.
@@ -19,11 +19,12 @@ const TIERS = {
   even:    [{ points: 1, weight: 1 }, { points: 2, weight: 1 }, { points: 3, weight: 1 }, { points: 4, weight: 1 }, { points: 5, weight: 1 }],
   coin:    [{ points: 2, weight: 50 }, { points: 10, weight: 50 }],
   // Jackpot: 60 and 80 points are very rare
-  jackpot: [{ points: 1, weight: 60 }, { points: 3, weight: 25 }, { points: 5, weight: 10 }, { points: 10, weight: 4 }, { points: 20, weight: 0.8 }, { points: 60, weight: 0.15 }, { points: 80, weight: 0.05 }]
+  jackpot: [{ points: 1, weight: 60 }, { points: 3, weight: 25 }, { points: 5, weight: 10 }, { points: 10, weight: 4 }, { points: 20, weight: 0.8 }, { points: 60, weight: 0.15 }, { points: 80, weight: 0.05 }],
+  // Mega: 50 to 1000 points, very rare for the big amounts
+  mega:    [{ points: 50, weight: 70 }, { points: 100, weight: 15 }, { points: 250, weight: 8 }, { points: 500, weight: 5 }, { points: 750, weight: 1.5 }, { points: 1000, weight: 0.5 }]
 };
 
 // ---------- Games ----------
-// Free games: the first five, playable right away.
 const BASE_GAMES = [
   {
     id: 'lucky-spin', name: 'Lucky Spin', tag: 'Spin', price: 0,
@@ -49,7 +50,18 @@ const BASE_GAMES = [
   }
 ];
 
-// Locked games: [id, name, tag, tier]. Unlock them with points.
+// The rare game: colorful card, 3 plays per day
+const RARE_GAMES = [
+  {
+    id: 'mega-lucky-draw', name: 'Mega Lucky Draw', tag: 'Mega', price: 0,
+    desc: 'Rare chance at 50 to 1000 points. Only 3 spins a day.',
+    outcomes: TIERS.mega,
+    dailyLimit: 3,
+    cardClass: 'rainbow'
+  }
+];
+
+// Other games: [id, name, tag, tier]
 const MORE_GAMES = [
   ['sakura-slots', 'Sakura Slots', 'Slots', 'mid'],
   ['moon-wheel', 'Moon Wheel', 'Wheel', 'jackpot'],
@@ -105,6 +117,7 @@ const MORE_GAMES = [
 ];
 
 const GAMES = BASE_GAMES.concat(
+  RARE_GAMES,
   MORE_GAMES.map(([id, name, tag, tier]) => ({
     id,
     name,
@@ -117,7 +130,9 @@ const GAMES = BASE_GAMES.concat(
 
 // ---------- State ----------
 let discordId = localStorage.getItem(SESSION_KEY);
-let user = { points: 0, gameCooldowns: {}, unlockedGames: [], playsDate: '', playsToday: 0 };
+let user = {
+  points: 0, gameCooldowns: {}, gameDaily: {}, unlockedGames: [], playsDate: '', playsToday: 0
+};
 let busy = false;
 let unsubscribe = null;
 
@@ -151,6 +166,11 @@ function playsLeft() {
 
 function cooldownRemaining(gameId) {
   return Math.max(0, (Number(user.gameCooldowns[gameId]) || 0) - Date.now());
+}
+
+function gamePlaysToday(game) {
+  const gd = user.gameDaily[game.id] || {};
+  return gd.date === todayKey() ? (Number(gd.count) || 0) : 0;
 }
 
 function isUnlocked(game) {
@@ -195,7 +215,7 @@ function buildCards() {
   els.games.innerHTML = '';
   GAMES.forEach((g) => {
     const card = document.createElement('article');
-    card.className = 'card';
+    card.className = 'card' + (g.cardClass ? ' ' + g.cardClass : '');
     card.innerHTML = `
       <div class="card-thumb"><span>${g.tag}</span></div>
       <div class="card-body">
@@ -232,6 +252,9 @@ function render() {
       label = 'Log in';
     } else if (!isUnlocked(g)) {
       label = `Unlock for ${g.price} pts`;
+    } else if (g.dailyLimit && gamePlaysToday(g) >= g.dailyLimit) {
+      label = `${g.dailyLimit} spins used today`;
+      disabled = true;
     } else if (cooldownRemaining(g.id) > 0) {
       label = `Ready in ${formatWait(cooldownRemaining(g.id))}`;
       disabled = true;
@@ -272,6 +295,9 @@ function animateReveal(game, el, final) {
 
 async function playGame(game) {
   if (busy) return;
+  if (game.dailyLimit && gamePlaysToday(game) >= game.dailyLimit) {
+    return showToast(`${game.name}: you have used all ${game.dailyLimit} spins for today.`);
+  }
   if (cooldownRemaining(game.id) > 0) {
     return showToast(`${game.name} is ready in ${formatWait(cooldownRemaining(game.id))}.`);
   }
@@ -292,23 +318,28 @@ async function playGame(game) {
       const d = snap.data() || {};
       const unlocked = game.price === 0 || (Array.isArray(d.unlockedGames) && d.unlockedGames.includes(game.id));
       const cooldowns = d.gameCooldowns || {};
-      const readyAt = Number(cooldowns[game.id]) || 0;
+      const gameDaily = d.gameDaily || {};
       const today = todayKey();
       const count = d.playsDate === today ? (Number(d.playsToday) || 0) : 0;
+      const gd = gameDaily[game.id] || {};
+      const gameCount = gd.date === today ? (Number(gd.count) || 0) : 0;
 
       if (!unlocked) { reason = 'LOCKED'; return; }
-      if (readyAt > Date.now()) { reason = 'COOLDOWN'; return; }
+      if (game.dailyLimit && gameCount >= game.dailyLimit) { reason = 'GAME_LIMIT'; return; }
+      if ((Number(cooldowns[game.id]) || 0) > Date.now()) { reason = 'COOLDOWN'; return; }
       if (count >= DAILY_PLAY_LIMIT) { reason = 'LIMIT'; return; }
 
       earned = pickOutcome(game);
       tx.set(userRef, {
         points: (Number(d.points) || 0) + earned,
         gameCooldowns: { ...cooldowns, [game.id]: Date.now() + GAME_COOLDOWN_MS },
+        gameDaily: { ...gameDaily, [game.id]: { date: today, count: gameCount + 1 } },
         playsDate: today,
         playsToday: count + 1
       }, { merge: true });
     });
 
+    if (reason === 'GAME_LIMIT') return showToast(`${game.name}: you have used all ${game.dailyLimit} spins for today.`);
     if (reason === 'COOLDOWN') return showToast(`${game.name} is not ready yet.`);
     if (reason === 'LIMIT') return showToast(`You have used all ${DAILY_PLAY_LIMIT} plays for today.`);
     if (reason === 'LOCKED') return showToast(`Unlock ${game.name} first.`);
@@ -366,6 +397,7 @@ function startWatching() {
     user = {
       points: Number(d.points) || 0,
       gameCooldowns: d.gameCooldowns || {},
+      gameDaily: d.gameDaily || {},
       unlockedGames: Array.isArray(d.unlockedGames) ? d.unlockedGames : [],
       playsDate: d.playsDate || '',
       playsToday: Number(d.playsToday) || 0
@@ -392,7 +424,7 @@ window.addEventListener('focus', () => {
     startWatching();
   } else {
     if (unsubscribe) { unsubscribe(); unsubscribe = null; }
-    user = { points: 0, gameCooldowns: {}, unlockedGames: [], playsDate: '', playsToday: 0 };
+    user = { points: 0, gameCooldowns: {}, gameDaily: {}, unlockedGames: [], playsDate: '', playsToday: 0 };
     render();
   }
 });
