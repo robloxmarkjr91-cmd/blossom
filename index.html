@@ -63,6 +63,14 @@
 </section>
 
 <section class="wrap inventory" id="inventorySection">
+  <div class="mc-box" id="mcBox" hidden>
+    <label for="mcInput">Minecraft username</label>
+    <div class="mc-row">
+      <input id="mcInput" type="text" maxlength="16" placeholder="Your Minecraft name" autocomplete="off">
+      <button class="btn btn-ghost btn-sm" id="mcSave" type="button">Save</button>
+    </div>
+    <p class="muted mc-hint">Items are delivered to this name. Save it before you buy.</p>
+  </div>
   <h2>Your inventory</h2>
   <ul class="inv-list" id="inventory"></ul>
   <p class="empty" id="emptyInv"></p>
