@@ -345,3 +345,17 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 .reveal.done { border-style: solid; border-color: var(--accent); color: var(--accent-2); }
 
 .odds { color: var(--muted); font-size: .78rem; line-height: 1.5; margin-top: 4px; }
+
+/* Colorful rare game card */
+.card.rainbow {
+  background: linear-gradient(135deg, #ff5c93 0%, #ff9f43 22%, #ffe066 42%, #7fdcaa 62%, #5ec8ff 80%, #b47cff 100%);
+  border-color: transparent;
+}
+.card.rainbow .card-thumb { background: rgba(11, 12, 16, .18); border-bottom-color: rgba(255, 255, 255, .25); }
+.card.rainbow .card-thumb span { color: #fff; border-color: rgba(255, 255, 255, .8); background: rgba(11, 12, 16, .3); }
+.card.rainbow .card-body { background: rgba(11, 12, 16, .62); }
+.card.rainbow h3, .card.rainbow .price, .card.rainbow .reveal.done { color: #fff; }
+.card.rainbow p, .card.rainbow .odds, .card.rainbow .price small { color: rgba(255, 255, 255, .85); }
+.card.rainbow .card-foot { border-top-color: rgba(255, 255, 255, .25); }
+.card.rainbow .reveal { border-color: rgba(255, 255, 255, .6); }
+.card.rainbow .reveal.done { border-color: #fff; }
