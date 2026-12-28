@@ -1,15 +1,17 @@
 // Blossom Store logic. Firebase is set up in firebase-init.js (loaded first).
 
 // ---------- Settings ----------
-const DISCORD_URL = 'https://discord.gg/A58QeXmEKx';
+const DISCORD_URL = 'https://discord.gg/YOUR-INVITE';
 const KEY_LIFETIME_MS = 10 * 60 * 1000;     // link keys expire after 10 minutes
 const SESSION_KEY = 'blossom-discord-id';   // remembers the logged-in Discord ID in this browser
 const CATEGORY_ORDER = ['Ranks', 'Roles', 'Kits', 'Loot', 'Others'];
 
 // ---------- State ----------
 let discordId = null;
-let state = { points: 0, owned: [] };
+let state = { points: 0, owned: [], minecraftName: '' };  // from users/{discordId}
+let orders = [];                                           // from orders where discordId == you
 let unsubscribeUser = null;
+let unsubscribeOrders = null;
 let CATALOG = {};            // { category: [items] } loaded from Firestore 'products'
 let currentTab = 'Ranks';
 
@@ -21,7 +23,8 @@ const els = {
   heroLogin: $('heroLogin'), inv: $('inventory'), emptyInv: $('emptyInv'), toast: $('toast'),
   modal: $('loginModal'), closeModal: $('closeModal'), loginForm: $('loginForm'),
   keyInput: $('keyInput'), loginSubmit: $('loginSubmit'), loginMsg: $('loginMsg'),
-  statItems: $('statItems'), statCats: $('statCats'), statOwned: $('statOwned')
+  statItems: $('statItems'), statCats: $('statCats'), statOwned: $('statOwned'),
+  mcBox: $('mcBox'), mcInput: $('mcInput'), mcSave: $('mcSave')
 };
 
 function esc(value) {
@@ -34,11 +37,23 @@ function showToast(text) {
   els.toast.textContent = text;
   els.toast.classList.add('show');
   clearTimeout(showToast.t);
-  showToast.t = setTimeout(() => els.toast.classList.remove('show'), 2400);
+  showToast.t = setTimeout(() => els.toast.classList.remove('show'), 2800);
 }
 
 function allItems() {
   return Object.values(CATALOG).flat();
+}
+
+// Delivered items: legacy owned list plus orders the admin marked delivered
+function deliveredIds() {
+  const legacy = Array.isArray(state.owned) ? state.owned : [];
+  const delivered = orders.filter(o => o.status === 'delivered').map(o => o.itemId);
+  return [...new Set([...legacy, ...delivered])];
+}
+
+// Items bought but not delivered yet
+function pendingIds() {
+  return orders.filter(o => o.status === 'pending').map(o => o.itemId);
 }
 
 // ---------- Login popup ----------
@@ -78,6 +93,7 @@ async function loadCatalog() {
       (grouped[category] = grouped[category] || []).push({
         id: doc.id,
         name: d.name || doc.id,
+        category,
         tag: d.tag || category,
         price: Number(d.price) || 0,
         desc: d.desc || '',
@@ -185,12 +201,17 @@ function startSession(id) {
   if (unsubscribeUser) unsubscribeUser();
   unsubscribeUser = userRef.onSnapshot((doc) => {
     const d = doc.data() || {};
-    state = {
-      points: Number(d.points) || 0,
-      owned: Array.isArray(d.owned) ? d.owned : []
-    };
+    state.points = Number(d.points) || 0;
+    state.owned = Array.isArray(d.owned) ? d.owned : [];
+    state.minecraftName = d.minecraftName || '';
     renderAll();
   }, () => showToast('Could not load your points. Please refresh.'));
+
+  if (unsubscribeOrders) unsubscribeOrders();
+  unsubscribeOrders = db.collection('orders').where('discordId', '==', id).onSnapshot((snap) => {
+    orders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderAll();
+  }, () => showToast('Could not load your orders. Check the Firestore rules.'));
 
   renderAll();
 }
@@ -198,31 +219,67 @@ function startSession(id) {
 function stopSession() {
   discordId = null;
   if (unsubscribeUser) { unsubscribeUser(); unsubscribeUser = null; }
-  state = { points: 0, owned: [] };
+  if (unsubscribeOrders) { unsubscribeOrders(); unsubscribeOrders = null; }
+  state = { points: 0, owned: [], minecraftName: '' };
+  orders = [];
   renderAll();
 }
 
-// ---------- Buying (transaction so points can't go negative or be spent twice) ----------
+// ---------- Minecraft username ----------
+els.mcSave.addEventListener('click', async () => {
+  if (!discordId) return openLogin();
+  const name = els.mcInput.value.trim();
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) {
+    showToast('Enter a valid Minecraft username (3 to 16 letters, numbers or _).');
+    return;
+  }
+  try {
+    await db.collection('users').doc(discordId).set({ minecraftName: name }, { merge: true });
+    showToast('Minecraft username saved.');
+  } catch (err) {
+    console.error(err);
+    showToast('Could not save your Minecraft username. Please try again.');
+  }
+});
+
+// ---------- Buying: creates a pending order, deducts points ----------
 async function buy(item) {
   if (!discordId) return openLogin();
+  if (deliveredIds().includes(item.id)) return showToast('You already own this item.');
+  if (pendingIds().includes(item.id)) return showToast('This item is already pending delivery.');
+  if (!state.minecraftName) {
+    showToast('Enter your Minecraft username first.');
+    els.mcInput.focus();
+    return;
+  }
+  if (state.points < item.price) {
+    return showToast(`Not enough points. You need ${item.price - state.points} more.`);
+  }
 
   const userRef = db.collection('users').doc(discordId);
+  const orderRef = db.collection('orders').doc();
   try {
     await db.runTransaction(async (tx) => {
       const snap = await tx.get(userRef);
-      const d = snap.data() || {};
-      const owned = Array.isArray(d.owned) ? d.owned : [];
-      const points = Number(d.points) || 0;
-      if (owned.includes(item.id)) throw new Error('OWNED');
+      const points = Number((snap.data() || {}).points) || 0;
       if (points < item.price) throw new Error('POOR');
-      tx.set(userRef, { points: points - item.price, owned: [...owned, item.id] }, { merge: true });
+
+      tx.set(userRef, { points: points - item.price }, { merge: true });
+      tx.set(orderRef, {
+        discordId,
+        itemId: item.id,
+        itemName: item.name,
+        category: item.category,
+        price: item.price,
+        minecraftName: state.minecraftName,
+        status: 'pending',
+        createdAt: FieldValue.serverTimestamp()
+      });
     });
-    showToast(`Added ${item.name} to your inventory.`);
+    showToast(`${item.name} ordered. It will be delivered to ${state.minecraftName}.`);
   } catch (err) {
     if (err.message === 'POOR') {
-      showToast(`Not enough points. You need ${Math.max(0, item.price - state.points)} more.`);
-    } else if (err.message === 'OWNED') {
-      showToast('You already own this item.');
+      showToast('Not enough points. Check your balance and try again.');
     } else {
       console.error(err);
       showToast('Purchase failed. Please try again.');
@@ -245,6 +302,8 @@ function renderAccount() {
   els.balanceBox.hidden = !loggedIn;
   els.loginBtn.hidden = loggedIn;
   els.logoutBtn.hidden = !loggedIn;
+  els.mcBox.hidden = !loggedIn;
+  if (document.activeElement !== els.mcInput) els.mcInput.value = state.minecraftName || '';
 }
 
 function categoryList() {
@@ -269,6 +328,8 @@ function renderTabs() {
 
 function renderGrid() {
   const list = CATALOG[currentTab] || [];
+  const delivered = deliveredIds();
+  const pending = pendingIds();
   els.catCount.textContent = `${currentTab}: ${list.length} item${list.length === 1 ? '' : 's'}`;
 
   els.grid.innerHTML = '';
@@ -276,9 +337,18 @@ function renderGrid() {
   els.emptyShop.textContent = `No ${currentTab.toLowerCase()} yet. Check back soon.`;
 
   list.forEach((item) => {
-    const owned = state.owned.includes(item.id);
     const card = document.createElement('article');
     card.className = 'card';
+
+    let action;
+    if (delivered.includes(item.id)) {
+      action = '<span class="owned">Owned</span>';
+    } else if (pending.includes(item.id)) {
+      action = '<span class="pending-tag">Pending</span>';
+    } else {
+      action = `<button class="btn btn-primary btn-sm" type="button">${discordId ? 'Buy' : 'Log in'}</button>`;
+    }
+
     card.innerHTML = `
       <div class="card-thumb"><span>${esc(item.tag)}</span></div>
       <div class="card-body">
@@ -286,9 +356,7 @@ function renderGrid() {
         <p>${esc(item.desc)}</p>
         <div class="card-foot">
           <div class="price">${item.price}<small> pts</small></div>
-          ${owned
-            ? '<span class="owned">Owned</span>'
-            : `<button class="btn btn-primary btn-sm" type="button">${discordId ? 'Buy' : 'Log in'}</button>`}
+          ${action}
         </div>
       </div>`;
 
@@ -300,16 +368,25 @@ function renderGrid() {
 
 function renderInventory() {
   const all = allItems();
-  const items = state.owned.map(id => all.find(i => i.id === id)).filter(Boolean);
+  const nameOf = (id) => {
+    const item = all.find(i => i.id === id);
+    return item ? item.name : id;
+  };
 
   els.inv.innerHTML = '';
-  items.forEach((i) => {
+  const addRow = (name, label, cls) => {
     const li = document.createElement('li');
-    li.innerHTML = `<span>${esc(i.name)}</span><span class="owned">Owned</span>`;
+    li.innerHTML = `<span>${esc(name)}</span><span class="${cls}">${label}</span>`;
     els.inv.appendChild(li);
-  });
+  };
 
-  els.emptyInv.hidden = items.length > 0;
+  orders.filter(o => o.status === 'pending').forEach((o) => {
+    addRow(o.itemName || o.itemId, 'Pending', 'pending-tag');
+  });
+  deliveredIds().forEach((id) => addRow(nameOf(id), 'Delivered', 'owned'));
+
+  const total = els.inv.children.length;
+  els.emptyInv.hidden = total > 0;
   els.emptyInv.textContent = discordId
     ? 'Nothing yet. Buy something and it will show here.'
     : 'Log in to see your inventory.';
@@ -318,7 +395,7 @@ function renderInventory() {
 function renderStats() {
   els.statItems.textContent = allItems().length;
   els.statCats.textContent = categoryList().filter(c => (CATALOG[c] || []).length > 0).length;
-  els.statOwned.textContent = state.owned.length;
+  els.statOwned.textContent = deliveredIds().length;
 }
 
 function selectTab(cat) {
