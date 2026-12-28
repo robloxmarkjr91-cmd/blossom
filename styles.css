@@ -522,6 +522,38 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
   animation: rise .5s cubic-bezier(.2, .7, .2, 1) backwards, rainbow-flow 8s linear infinite;
 }
 
+/* Card sizing: every card in a grid gets the same height */
+.grid { align-items: stretch; }
+.grid .card { height: 100%; }
+.grid .card-thumb { height: 124px; flex: 0 0 auto; }
+.grid .card-body { flex: 1 1 auto; }
+.grid .card h3,
+.grid .card p {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
+.grid .card h3 { min-height: 2.5em; }
+.grid .card p { min-height: 3em; }
+.grid .card-foot { margin-top: auto; }
+
+/* Phone: three cards per row, all the same size */
+@media (max-width: 600px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .grid .card-thumb { height: 64px; }
+  .grid .card-thumb span { font-size: .55rem; letter-spacing: .08em; padding: 3px 7px; }
+  .grid .card-body { padding: 8px; gap: 4px; }
+  .grid .card h3 { font-size: .8rem; line-height: 1.25; min-height: 2.5em; }
+  .grid .card p { font-size: .68rem; line-height: 1.35; min-height: 2.7em; -webkit-line-clamp: 2; }
+  .grid .card-foot { margin-top: 6px; padding-top: 8px; gap: 6px; }
+  .grid .price { font-size: .85rem; }
+  .grid .price small { font-size: .6rem; }
+  .grid .card-foot .btn { padding: 6px 4px; font-size: .68rem; border-radius: 8px; }
+  .grid .owned { font-size: .68rem; }
+  .grid .pending-tag { font-size: .6rem; padding: 2px 6px; }
+}
+
 /* Reduced motion: keep the page static */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
