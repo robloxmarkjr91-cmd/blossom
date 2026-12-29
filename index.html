@@ -98,6 +98,21 @@
     .how-line > div { border-right: 0; border-bottom: 1px solid var(--border); }
     .how-line > div:last-child { border-bottom: 0; }
   }
+  /* Product detail popup: shows the full description */
+  .grid .card { cursor: pointer; }
+  .detail-card { max-width: 480px; max-height: 86vh; overflow-y: auto; }
+  .detail-tag {
+    display: inline-block; font-size: .72rem; font-weight: 700; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--accent-2);
+    border: 1px solid rgba(255, 143, 184, .35); border-radius: 999px; padding: 4px 12px; margin-bottom: 12px;
+  }
+  .detail-card h2 { font-size: 1.5rem; margin-bottom: 8px; }
+  .detail-price { font-size: 1.4rem; font-weight: 800; color: var(--accent-2); margin-bottom: 14px; }
+  .detail-desc {
+    color: var(--muted); font-size: .98rem; line-height: 1.6;
+    white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 20px;
+  }
+  .detail-action { width: 100%; }
 </style>
 </head>
 <body>
@@ -230,6 +245,18 @@
       <div class="msg" id="loginMsg" role="status" aria-live="polite"></div>
     </form>
     <a class="discord-link discord-nav" target="_blank" rel="noopener">Don't have a key? Join our Discord</a>
+  </div>
+</div>
+
+<!-- Product detail popup -->
+<div class="modal" id="detailModal" hidden role="dialog" aria-modal="true" aria-labelledby="detailName">
+  <div class="modal-card detail-card">
+    <button class="modal-close" id="detailClose" type="button" aria-label="Close">×</button>
+    <span class="detail-tag" id="detailTag"></span>
+    <h2 id="detailName"></h2>
+    <div class="detail-price" id="detailPrice"></div>
+    <p class="detail-desc" id="detailDesc"></p>
+    <button class="btn btn-primary btn-lg detail-action" id="detailAction" type="button">Buy</button>
   </div>
 </div>
 
