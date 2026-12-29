@@ -33,6 +33,13 @@ const els = {
   mcBox: $('mcBox'), mcInput: $('mcInput'), mcSave: $('mcSave'), search: $('searchInput')
 };
 
+// Full-detail popup opened by clicking a product card
+const detail = {
+  modal: $('detailModal'), close: $('detailClose'), tag: $('detailTag'), name: $('detailName'),
+  price: $('detailPrice'), desc: $('detailDesc'), action: $('detailAction')
+};
+let detailItem = null;
+
 function esc(value) {
   return String(value).replace(/[&<>"']/g, c => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -348,6 +355,22 @@ async function playGame() {
   }
 }
 
+// ---------- Product detail popup ----------
+function openDetail(item) {
+  detailItem = item;
+  detail.tag.textContent = item.tag;
+  detail.name.textContent = item.name;
+  detail.price.textContent = item.type === 'game' ? `${MINI_GAME_MIN}-${MINI_GAME_MAX} pts` : `${item.price} pts`;
+  detail.desc.textContent = item.desc || 'No description yet.';
+  detail.action.textContent = item.type === 'game' ? (discordId ? 'Play' : 'Log in') : (discordId ? 'Buy' : 'Log in');
+  detail.modal.hidden = false;
+}
+
+function closeDetail() {
+  detail.modal.hidden = true;
+  detailItem = null;
+}
+
 // ---------- Rendering ----------
 function renderAll() {
   renderAccount();
@@ -434,6 +457,12 @@ function renderGrid() {
         </div>
       </div>`;
 
+    // Clicking the card (not its button) shows the full description
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      openDetail(item);
+    });
+
     const btn = card.querySelector('button');
     if (btn) {
       btn.addEventListener('click', () => {
@@ -486,6 +515,18 @@ function selectTab(cat) {
 
 // ---------- Start ----------
 document.querySelectorAll('.discord-nav').forEach((el) => { el.href = DISCORD_URL; });
+
+detail.close.addEventListener('click', closeDetail);
+detail.modal.addEventListener('click', (e) => { if (e.target === detail.modal) closeDetail(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !detail.modal.hidden) closeDetail(); });
+detail.action.addEventListener('click', () => {
+  const item = detailItem;
+  closeDetail();
+  if (!item) return;
+  if (!discordId) return openLogin();
+  if (item.type === 'game') return playGame();
+  buy(item);
+});
 
 if (els.search) {
   els.search.addEventListener('input', () => {
