@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#08090a">
+<title>Tasks | Blossom Store</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap nav-inner">
+    <a class="brand" href="index.html"><span class="brand-mark">B</span>Blossom Store</a>
+    <nav class="nav-links">
+      <a href="index.html">Store</a>
+      <a href="games.html">Games</a>
+      <a href="tasks.html" class="active-link">Tasks</a>
+      <a href="how.html">How it works</a>
+      <a href="faq.html">FAQ</a>
+    </nav>
+    <div class="nav-actions">
+      <div class="balance" id="balanceBox" hidden>Points <strong id="points">0</strong></div>
+      <a class="btn btn-primary" id="loginLink" href="index.html">Log in</a>
+    </div>
+  </div>
+</header>
+
+<section class="page-hero">
+  <div class="wrap">
+    <span class="eyebrow">Earn more</span>
+    <h1>Tasks</h1>
+    <p class="lead">Complete tasks to earn points without waiting for giveaways. Spend them in the store.</p>
+    <div class="stats">
+      <div><strong id="heroPoints">0</strong><span>Your points</span></div>
+      <div><strong id="doneCount">0/0</strong><span>Tasks done</span></div>
+      <div><strong id="resetIn">--:--</strong><span>Daily resets in</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="page-section">
+  <div class="wrap">
+    <div class="section-title">
+      <h2>Available tasks</h2>
+      <span id="status">Log in on the store page to claim.</span>
+    </div>
+    <div class="task-list" id="tasks"></div>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <div class="copy">© Blossom Store. All rights reserved.</div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script src="firebase-init.js"></script>
+<script src="shared.js"></script>
+<script>
+(() => {
+  // Keep this in sync with DISCORD_URL in app.js
+  const DISCORD_URL = 'https://discord.gg/YOUR-INVITE';
+  const Blossom = window.Blossom;
+  const $ = (id) => document.getElementById(id);
+
+  // daily: can be claimed once per local day. Otherwise once per account.
+  // needsMinecraft: the Minecraft name must be saved first (checked on the server side of the transaction).
+  // link: opens a page first. Joining is not verified automatically (see notes).
+  const TASKS = [
+    { id: 'daily-checkin',    icon: 'CI', title: 'Daily check-in',          desc: 'Come back every day and claim your check-in.', points: 10, daily: true },
+    { id: 'save-minecraft',   icon: 'MC', title: 'Save your Minecraft name', desc: 'Items are delivered to this name.',           points: 20, needsMinecraft: true },
+    { id: 'store-login',      icon: 'LG', title: 'Log in on the store',      desc: 'Connect your Discord account with a /link key.', points: 5 },
+    { id: 'join-discord',     icon: 'DC', title: 'Join our Discord',         desc: 'Join the server, then claim your reward.',    points: 25, link: DISCORD_URL }
+  ];
+
+  function isDone(task) {
+    const v = Blossom.state.tasksDone[task.id];
+    return task.daily ? v === Blossom.dayKey() : Boolean(v);
+  }
+
+  function render() {
+    const s = Blossom.state;
+    const loggedIn = Boolean(s.discordId);
+    const doneCount = TASKS.filter(isDone).length;
+
+    $('balanceBox').hidden = !loggedIn;
+    $('loginLink').hidden = loggedIn;
+    $('points').textContent = s.points;
+    $('heroPoints').textContent = s.points;
+    $('doneCount').textContent = `${doneCount}/${TASKS.length}`;
+    $('status').textContent = loggedIn
+      ? `${TASKS.length - doneCount} task${TASKS.length - doneCount === 1 ? '' : 's'} left`
+      : 'Log in on the store page to claim.';
+
+    // Time until midnight, when daily tasks reset
+    const now = new Date();
+    const midnight = new Date(now); midnight.setHours(24, 0, 0, 0);
+    const secs = Math.floor((midnight - now) / 1000);
+    $('resetIn').textContent = `${String(Math.floor(secs / 3600)).padStart(2, '0')}:${String(Math.floor((secs % 3600) / 60)).padStart(2, '0')}`;
+
+    $('tasks').innerHTML = TASKS.map((t) => {
+      const done = isDone(t);
+      let action;
+      if (!loggedIn) action = '<span class="chip">Log in first</span>';
+      else if (done) action = `<span class="chip ok">${t.daily ? 'Claimed today' : 'Claimed'}</span>`;
+      else action = `<button class="btn btn-primary btn-sm" data-task="${t.id}" type="button">${t.link ? 'Join and claim' : 'Claim'}</button>`;
+      return `
+        <div class="task${done ? ' done' : ''}">
+          <div class="game-icon">${t.icon}</div>
+          <div>
+            <h3>${t.title}</h3>
+            <p>${t.desc}${t.daily ? ' Resets at midnight.' : ''}</p>
+          </div>
+          <div class="task-side">
+            <span class="task-reward">+${t.points} pts</span>
+            ${action}
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  $('tasks').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-task]');
+    if (!btn) return;
+    const task = TASKS.find((t) => t.id === btn.dataset.task);
+    if (!task) return;
+    if (!Blossom.state.discordId) return Blossom.toast('Log in on the store page first.');
+
+    if (task.link) window.open(task.link, '_blank', 'noopener');
+
+    btn.disabled = true;
+    try {
+      const result = await Blossom.claimTask(task);
+      if (result.ok) {
+        Blossom.toast(`+${task.points} points from ${task.title}.`);
+      } else if (result.reason === 'NEEDS_MC') {
+        Blossom.toast('Save your Minecraft name on the store page first.');
+      } else if (result.reason === 'DONE') {
+        Blossom.toast('Already claimed.');
+      } else {
+        Blossom.toast('Could not claim right now. Please try again.');
+      }
+    } catch (err) {
+      console.error(err);
+      Blossom.toast('Could not claim right now. Please try again.');
+    } finally {
+      render();
+    }
+  });
+
+  Blossom.subscribe(render);
+  setInterval(render, 30000);
+})();
+</script>
+</body>
+</html>

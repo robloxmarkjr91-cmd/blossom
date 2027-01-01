@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#08090a">
+<title>Spin the Wheel | Blossom Store</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap nav-inner">
+    <a class="brand" href="index.html"><span class="brand-mark">B</span>Blossom Store</a>
+    <nav class="nav-links">
+      <a href="index.html">Store</a>
+      <a href="games.html" class="active-link">Games</a>
+      <a href="tasks.html">Tasks</a>
+      <a href="how.html">How it works</a>
+      <a href="faq.html">FAQ</a>
+    </nav>
+    <div class="nav-actions">
+      <div class="balance" id="balanceBox" hidden>Points <strong id="points">0</strong></div>
+      <a class="btn btn-primary" id="loginLink" href="index.html">Log in</a>
+    </div>
+  </div>
+</header>
+
+<section class="page-hero">
+  <div class="wrap">
+    <span class="eyebrow">Arcade</span>
+    <h1>Spin the wheel</h1>
+    <p class="lead">One spin a minute. Land on the jackpot for 50 points.</p>
+    <div class="stats">
+      <div><strong id="heroPoints">0</strong><span>Your points</span></div>
+      <div><strong id="cooldownStat">Ready</strong><span>Next spin</span></div>
+      <div><strong>50</strong><span>Top prize</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="page-section">
+  <div class="wrap spin-layout">
+    <div class="spin-stage">
+      <div class="wheel-wrap">
+        <div class="wheel-pointer" aria-hidden="true"></div>
+        <div class="wheel" id="wheel" aria-label="Prize wheel"></div>
+        <div class="wheel-hub">Spin</div>
+      </div>
+    </div>
+
+    <aside class="spin-panel">
+      <div class="panel-card">
+        <h3>Your spin</h3>
+        <button class="btn btn-primary btn-lg spin-btn" id="spinBtn" type="button">Spin</button>
+        <div class="spin-result" id="result"></div>
+      </div>
+
+      <div class="panel-card">
+        <h3>Cooldown</h3>
+        <div class="cooldown">
+          <div class="cooldown-track"><span class="cooldown-fill" id="bar" style="width:100%"></span></div>
+          <div class="cooldown-text"><span id="cdText">Ready to spin</span><span>1 min</span></div>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <h3>Odds</h3>
+        <ul class="odds-list" id="odds"></ul>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <div class="copy">© Blossom Store. All rights reserved.</div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script src="firebase-init.js"></script>
+<script src="shared.js"></script>
+<script>
+(() => {
+  const GAME_ID = 'spin-wheel';          // must match games.js
+  const SPIN_MS = 4600;                  // keep in line with the CSS transition on .wheel
+  const $ = (id) => document.getElementById(id);
+  const Blossom = window.Blossom;
+
+  // Each segment: points, weight (chance), and a color. Weights match games.js.
+  const SEGMENTS = [
+    { points: 0,  weight: 30, color: '#1d2028' },
+    { points: 5,  weight: 25, color: '#ff5c93' },
+    { points: 10, weight: 20, color: '#15171d' },
+    { points: 15, weight: 15, color: '#ff8fb8' },
+    { points: 20, weight: 8,  color: '#1d2028' },
+    { points: 50, weight: 2,  color: '#ffd166' }
+  ].map((s, i) => ({ ...s, index: i }));
+
+  const SEG_ANGLE = 360 / SEGMENTS.length;
+  const wheel = $('wheel');
+  let rotation = 0;
+  let spinning = false;
+
+  // Build the wheel: colored slices with a label at each slice's center
+  wheel.style.background = 'conic-gradient(from 0deg, ' + SEGMENTS.map((s, i) =>
+    `${s.color} ${i * SEG_ANGLE}deg ${(i + 1) * SEG_ANGLE}deg`).join(', ') + ')';
+  SEGMENTS.forEach((s, i) => {
+    const label = document.createElement('div');
+    label.className = 'wheel-label';
+    label.style.transform = `rotate(${i * SEG_ANGLE + SEG_ANGLE / 2}deg)`;
+    label.innerHTML = `<span>${s.points}</span>`;
+    wheel.appendChild(label);
+  });
+
+  // Weighted random pick
+  function pick() {
+    const total = SEGMENTS.reduce((sum, s) => sum + s.weight, 0);
+    let roll = Math.random() * total;
+    for (const s of SEGMENTS) {
+      roll -= s.weight;
+      if (roll < 0) return s;
+    }
+    return SEGMENTS[SEGMENTS.length - 1];
+  }
+
+  // Turn the wheel so the chosen slice lands under the pointer at the top
+  function spinTo(index) {
+    const center = index * SEG_ANGLE + SEG_ANGLE / 2;
+    const current = ((rotation % 360) + 360) % 360;
+    const target = (360 - center + 360) % 360;
+    const delta = (target - current + 360) % 360;
+    rotation += 360 * 5 + delta;   // five full turns, then settle on the slice
+    wheel.style.transform = `rotate(${rotation}deg)`;
+  }
+
+  // Odds list
+  const total = SEGMENTS.reduce((sum, s) => sum + s.weight, 0);
+  $('odds').innerHTML = SEGMENTS
+    .slice()
+    .sort((a, b) => a.points - b.points)
+    .map((s) => `<li><span>${s.points} pts</span><b>${Math.round((s.weight / total) * 100)}%</b></li>`)
+    .join('');
+
+  function update() {
+    const s = Blossom.state;
+    const loggedIn = Boolean(s.discordId);
+    const left = Blossom.cooldownLeft(GAME_ID);
+    const pct = left > 0 ? Math.round((1 - left / Blossom.GAME_COOLDOWN_MS) * 100) : 100;
+
+    $('balanceBox').hidden = !loggedIn;
+    $('loginLink').hidden = loggedIn;
+    $('points').textContent = s.points;
+    $('heroPoints').textContent = s.points;
+    $('bar').style.width = pct + '%';
+    $('cooldownStat').textContent = left > 0 ? Blossom.formatWait(left) : 'Ready';
+    $('cdText').textContent = !loggedIn
+      ? 'Log in on the store page to spin'
+      : left > 0 ? `Next spin in ${Blossom.formatWait(left)}` : 'Ready to spin';
+
+    const btn = $('spinBtn');
+    if (!loggedIn) {
+      btn.textContent = 'Log in to spin';
+      btn.disabled = false;
+    } else if (spinning) {
+      btn.textContent = 'Spinning...';
+      btn.disabled = true;
+    } else if (left > 0) {
+      btn.textContent = Blossom.formatWait(left);
+      btn.disabled = true;
+    } else {
+      btn.textContent = 'Spin';
+      btn.disabled = false;
+    }
+  }
+
+  $('spinBtn').addEventListener('click', async () => {
+    if (spinning) return;
+    if (!Blossom.state.discordId) return Blossom.toast('Log in on the store page first.');
+    if (Blossom.cooldownLeft(GAME_ID) > 0) return;
+
+    spinning = true;
+    $('result').textContent = '';
+    $('result').classList.remove('win');
+    update();
+
+    try {
+      const result = await Blossom.playGame(GAME_ID, pick);
+      if (result.reason === 'COOLDOWN') {
+        spinning = false;
+        update();
+        return Blossom.toast(`Ready in ${Blossom.formatWait(result.waitMs)}.`);
+      }
+      if (!result.ok) {
+        spinning = false;
+        update();
+        return Blossom.toast('Could not spin right now. Please try again.');
+      }
+
+      spinTo(result.outcome.index);
+      await new Promise((resolve) => setTimeout(resolve, SPIN_MS));
+
+      const won = result.earned;
+      $('result').textContent = won > 0 ? `+${won} points` : 'No points this time';
+      $('result').classList.toggle('win', won > 0);
+      Blossom.toast(won > 0 ? `You won ${won} points!` : 'No points this time. Try again in a minute.');
+    } catch (err) {
+      console.error(err);
+      Blossom.toast('Could not spin right now. Please try again.');
+    } finally {
+      spinning = false;
+      update();
+    }
+  });
+
+  Blossom.subscribe(update);
+  setInterval(update, 500);
+})();
+</script>
+</body>
+</html>
