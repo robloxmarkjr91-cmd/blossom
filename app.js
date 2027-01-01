@@ -87,7 +87,7 @@ function closeLogin() {
 }
 
 els.loginBtn.addEventListener('click', openLogin);
-els.heroLogin.addEventListener('click', openLogin);
+els.heroLogin?.addEventListener('click', openLogin);
 els.closeModal.addEventListener('click', closeLogin);
 els.modal.addEventListener('click', (e) => { if (e.target === els.modal) closeLogin(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !els.modal.hidden) closeLogin(); });
@@ -252,7 +252,7 @@ function stopSession() {
 }
 
 // ---------- Minecraft username ----------
-els.mcSave.addEventListener('click', async () => {
+els.mcSave?.addEventListener('click', async () => {
   if (!discordId) return openLogin();
   const name = els.mcInput.value.trim();
   if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) {
@@ -276,8 +276,7 @@ async function buy(item) {
   if (!item.option && deliveredIds().includes(item.id)) return showToast('You already own this item.');
   if (!item.option && pendingIds().includes(item.id)) return showToast('This item is already pending delivery.');
   if (item.delivery === 'minecraft' && !state.minecraftName) {
-    showToast('Enter your Minecraft username first.');
-    els.mcInput.focus();
+    showToast('Save your Minecraft username on the Account page first.');
     return;
   }
   if (state.points < item.price) {
@@ -430,8 +429,8 @@ function renderAccount() {
   els.balanceBox.hidden = !loggedIn;
   els.loginBtn.hidden = loggedIn;
   els.logoutBtn.hidden = !loggedIn;
-  els.mcBox.hidden = !loggedIn;
-  if (document.activeElement !== els.mcInput) els.mcInput.value = state.minecraftName || '';
+  if (els.mcBox) els.mcBox.hidden = !loggedIn;
+  if (els.mcInput && document.activeElement !== els.mcInput) els.mcInput.value = state.minecraftName || '';
 }
 
 function categoryList() {
