@@ -74,6 +74,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <script src="firebase-init.js"></script>
 <script src="shared.js"></script>
+<script src="limits.js"></script>
 <script>
 (() => {
   const Blossom = window.Blossom;
@@ -85,7 +86,7 @@
     ['store-login', 'Log in on the store', 5],
     ['join-discord', 'Join our Discord', 25]
   ];
-  const GAMES = [['scratch-card', 'Scratch Card'], ['mystery-box', 'Mystery Box'], ['tap-to-earn', 'Tap to Earn'], ['balloon-pop', 'Balloon Pop'], ['spin-wheel', 'Spin the Wheel']];
+  const GAMES = [['mystery-box', 'Mystery Box'], ['tap-to-earn', 'Tap to Earn'], ['balloon-pop', 'Balloon Pop'], ['spin-wheel', 'Spin the Wheel']];
   const row = (a, b) => `<li><span>${a}</span><b>${b}</b></li>`;
 
   const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -172,9 +173,10 @@
     let ready = 0;
     $('gameList').innerHTML = GAMES.map(([id, name]) => {
       if (!on) return row(name, 'Log in');
-      const left = Blossom.cooldownLeft(id);
-      if (!left) ready++;
-      return row(name, left ? Blossom.formatWait(left) : 'Ready');
+      const p = window.Limits.status(id);
+      if (!p.loaded) return row(name, 'Loading...');
+      if (p.left) ready++;
+      return row(name, p.left ? `${p.left} of ${window.Limits.LIMIT} left` : `Resets in ${window.Limits.format(p.resetMs)}`);
     }).join('');
     $('gameCount').textContent = ready;
   }

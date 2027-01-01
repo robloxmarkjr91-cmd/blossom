@@ -6,51 +6,99 @@
 <meta name="robots" content="noindex">
 <title>Database | Blossom Admin</title>
 <link rel="stylesheet" href="styles.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
 <style>
-  .fm { max-width: 720px; margin: 0 auto; padding: 16px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .88rem; }
-  .fm input, .fm select, .fm textarea { width: 100%; box-sizing: border-box; background: var(--bg-elev); color: var(--text); border: 1px solid var(--border-strong); border-radius: 6px; padding: 9px; font: inherit; margin: 3px 0 10px; }
-  .box { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-top: 12px; overflow: hidden; }
-  .path { padding: 10px 14px; border-bottom: 1px solid var(--border); }
-  .path button { background: none; border: 0; color: var(--accent-2); font: inherit; cursor: pointer; padding: 0; }
-  .item { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--border); color: var(--text); font: inherit; padding: 11px 14px; overflow-wrap: anywhere; }
+  .db { display: grid; gap: 14px; max-width: 820px; }
+  .db input, .db select, .db textarea {
+    width: 100%; min-width: 0; background: var(--bg-elev); color: var(--text); border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm); padding: 9px 11px; font: inherit; font-size: .9rem;
+  }
+  .db input:focus, .db select:focus, .db textarea:focus { outline: none; border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .db textarea { resize: vertical; }
+  .db input[type=checkbox] { width: auto; }
+  .db label, .field-name { display: block; font-size: .8rem; color: var(--muted); font-weight: 550; }
+  .db form { display: grid; gap: 12px; }
+  .db .panel-card { overflow-wrap: anywhere; }
+  .db summary { cursor: pointer; font-weight: 600; font-size: .92rem; }
+  .db details form { margin-top: 14px; }
+  .crumbs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 12px; color: var(--muted); font-size: .88rem; }
+  .crumbs button { background: none; border: 0; color: var(--accent-2); font: inherit; cursor: pointer; }
+  .item { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--border); color: var(--text); font: inherit; font-size: .9rem; padding: 11px 4px; }
   button.item { cursor: pointer; }
   button.item:hover { background: var(--surface-2); }
   .item span { color: var(--muted); }
-  form { padding: 14px; }
-  .fm input[type=checkbox] { width: auto; }
+  .field { display: grid; gap: 5px; border-top: 1px solid var(--border); padding-top: 10px; }
+  .field-top { display: flex; justify-content: space-between; gap: 10px; }
+  .field .drop { display: flex; gap: 5px; align-items: center; font-weight: 500; }
+  .new-field { display: grid; grid-template-columns: 1fr 130px 1.4fr auto; gap: 8px; align-items: start; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .top-actions { display: flex; justify-content: flex-end; }
+  @media (max-width: 600px) { .new-field { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
-<main class="fm">
-  <h1>Blossom database</h1>
 
-  <form class="box" id="login">
-    <label>Admin email<input id="email" type="email" required></label>
-    <label>Password<input id="pass" type="password" required></label>
-    <button class="btn btn-primary">Log in</button>
-  </form>
-
-  <div id="panel" hidden>
-    <button class="btn btn-ghost btn-sm" id="out" type="button">Log out</button>
-    <div class="box"><div class="path" id="path"></div><div id="list"></div></div>
-
-    <details class="box" id="adder" hidden>
-      <summary class="path">+ Add product</summary>
-      <form id="add">
-        <label>name<input name="name" required placeholder="blossom crate"></label>
-        <label>category<select name="category"><option>Ranks</option><option>Roles</option><option>Kits</option><option selected>Loot</option><option>Others</option></select></label>
-        <label>desc<textarea name="desc" rows="3" required></textarea></label>
-        <label>price<input name="price" type="number" min="0" step="1" required></label>
-        <label>order<input name="order" type="number" step="1" value="1" required></label>
-        <label>tag (blank uses the category)<input name="tag"></label>
-        <label>delivery<select name="delivery"><option value="minecraft">minecraft</option><option value="instant">instant</option></select></label>
-        <label><input name="active" type="checkbox" checked> active</label>
-        <p><button class="btn btn-primary">Add product</button></p>
-      </form>
-    </details>
+<header class="topbar">
+  <div class="wrap nav-inner">
+    <a class="brand" href="store.html"><span class="brand-mark">B</span>Blossom Store</a>
+    <nav class="nav-links">
+      <a href="store.html">Store</a>
+      <a href="games.html">Games</a>
+      <a href="tasks.html">Tasks</a>
+      <a href="how.html">How it works</a>
+      <a href="faq.html">FAQ</a>
+      <a href="account.html">Account</a>
+    </nav>
+    <div class="nav-actions">
+      <button class="btn btn-ghost" id="out" type="button" hidden>Log out</button>
+    </div>
   </div>
-  <p id="msg" role="status"></p>
-</main>
+</header>
+
+<section class="page-hero">
+  <div class="wrap">
+    <span class="eyebrow">Admin</span>
+    <h1>Database</h1>
+    <p class="lead">View and edit store records.</p>
+  </div>
+</section>
+
+<section class="page-section">
+  <div class="wrap db">
+    <form class="panel-card" id="login">
+      <label>Admin email<input id="email" type="email" required></label>
+      <label>Password<input id="pass" type="password" required></label>
+      <button class="btn btn-primary">Log in</button>
+    </form>
+
+    <div id="panel" class="db" hidden>
+      <div class="panel-card"><div class="crumbs" id="path"></div><div id="list"></div></div>
+
+      <details class="panel-card" id="adder" hidden>
+        <summary>+ Add product</summary>
+        <form id="add">
+          <label>name<input name="name" required placeholder="blossom crate"></label>
+          <label>category<select name="category"><option>Ranks</option><option>Roles</option><option>Kits</option><option selected>Loot</option><option>Others</option></select></label>
+          <label>desc<textarea name="desc" rows="3" required></textarea></label>
+          <label>price<input name="price" type="number" min="0" step="1" required></label>
+          <label>order<input name="order" type="number" step="1" value="1" required></label>
+          <label>tag (blank uses the category)<input name="tag"></label>
+          <label>delivery<select name="delivery"><option value="minecraft">minecraft</option><option value="instant">instant</option></select></label>
+          <label><input name="active" type="checkbox" checked> active</label>
+          <div><button class="btn btn-primary">Add product</button></div>
+        </form>
+      </details>
+    </div>
+    <p id="msg" class="muted" role="status"></p>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <div class="copy">© Blossom Store. All rights reserved.</div>
+</footer>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
@@ -98,11 +146,7 @@
       if (mine !== view) return;
       say('');
       if (id) {
-        Object.entries(snap.data() || {}).sort().forEach(([k, v]) => {
-          const row = el('div', '', 'item');
-          row.append(el('span', k + ': '), show(v));
-          $('list').append(row);
-        });
+        viewRecord(col, id, snap.data() || {});
       } else {
         $('list').append(...snap.docs.map((d) => button('📄 ' + d.id, () => open(col, d.id))));
         say(snap.size === 200 ? 'Showing the first 200 records.' : `${snap.size} records`);
@@ -110,6 +154,152 @@
     } catch (err) {
       say(`Could not read this. Check that your rules allow UID ${auth.currentUser.uid}. (${err.code})`);
     }
+  }
+
+  // ---------- Viewing and editing one record ----------
+  const TYPES = ['text', 'number', 'true/false', 'date', 'JSON'];
+  const isPlain = (v) => v === null || typeof v !== 'object' ? true
+    : Array.isArray(v) ? v.every(isPlain)
+    : Object.getPrototypeOf(v) === Object.prototype && Object.values(v).every(isPlain);
+  const typeOf = (v) => v && v.toDate ? 'date'
+    : typeof v === 'string' ? 'text'
+    : typeof v === 'number' ? 'number'
+    : typeof v === 'boolean' ? 'true/false'
+    : isPlain(v) ? 'JSON' : 'read only';
+
+  // Local time in the format a datetime-local input uses
+  const localDate = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+
+  function inputFor(type, value) {
+    let n;
+    if (type === 'true/false') {
+      n = document.createElement('select');
+      n.append(new Option('true'), new Option('false'));
+      n.value = String(value === true);
+    } else if (type === 'date') {
+      n = document.createElement('input');
+      n.type = 'datetime-local';
+      n.step = '1';
+      if (value) n.value = localDate(value.toDate());
+    } else if (type === 'number') {
+      n = document.createElement('input');
+      n.type = 'number';
+      n.step = 'any';
+      if (value !== undefined) n.value = value;
+    } else {
+      n = document.createElement('textarea');
+      n.rows = type === 'JSON' ? 5 : 1;
+      if (value !== undefined) n.value = type === 'JSON' ? JSON.stringify(value, null, 2) : value;
+    }
+    return n;
+  }
+
+  // Turn what was typed back into the right type
+  function parse(type, text, name) {
+    if (type === 'text') return text;
+    if (type === 'true/false') return text === 'true';
+    if (type === 'number') {
+      if (text.trim() === '' || !Number.isFinite(Number(text))) throw new Error(name + ' needs a number');
+      return Number(text);
+    }
+    if (type === 'date') {
+      if (!text) throw new Error(name + ' needs a date');
+      return firebase.firestore.Timestamp.fromDate(new Date(text));
+    }
+    try { return JSON.parse(text); }
+    catch (err) { throw new Error(name + ' is not valid JSON'); }
+  }
+
+  function viewRecord(col, id, data) {
+    const actions = el('div', '', 'actions');
+    actions.append(button('Edit', () => editRecord(col, id, data), 'btn btn-primary btn-sm'));
+    $('list').replaceChildren(actions, ...Object.keys(data).sort().map((k) => {
+      const row = el('div', '', 'item');
+      row.append(el('span', k + ': '), show(data[k]));
+      return row;
+    }));
+  }
+
+  function editRecord(col, id, data) {
+    say('');
+    const form = document.createElement('form');
+    const fields = [];   // existing fields
+    const added = [];    // new fields
+
+    Object.keys(data).sort().forEach((name) => {
+      const type = typeOf(data[name]);
+      const row = el('div', '', 'field');
+      const top = el('div', '', 'field-top');
+      top.append(el('span', `${name} (${type})`, 'field-name'));
+      row.append(top);
+      if (type === 'read only') {
+        row.append(el('span', show(data[name])));
+      } else {
+        const input = inputFor(type, data[name]);
+        input.setAttribute('aria-label', name);
+        const drop = document.createElement('input');
+        drop.type = 'checkbox';
+        const label = el('label', '', 'drop');
+        label.append(drop, 'remove');
+        top.append(label);
+        row.append(input);
+        fields.push({ name, type, input, drop, before: input.value });
+      }
+      form.append(row);
+    });
+
+    const extra = el('div', '', 'db');
+    const addField = () => {
+      const row = el('div', '', 'field new-field');
+      const name = document.createElement('input');
+      name.placeholder = 'field name';
+      const type = document.createElement('select');
+      type.append(...TYPES.map((t) => new Option(t)));
+      let value = inputFor('text');
+      type.onchange = () => { const next = inputFor(type.value); value.replaceWith(next); value = next; entry.value = next; };
+      const entry = { name, type, value };
+      added.push(entry);
+      row.append(name, type, value, button('×', () => { added.splice(added.indexOf(entry), 1); row.remove(); }, 'btn btn-ghost btn-sm'));
+      extra.append(row);
+    };
+
+    const save = el('button', 'Save changes', 'btn btn-primary');
+    const actions = el('div', '', 'actions');
+    actions.append(save,
+      button('Add field', addField, 'btn btn-ghost'),
+      button('Cancel', () => open(col, id), 'btn btn-ghost'));
+    form.append(extra, actions);
+
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      // Only changed fields are written, so other values (such as points) are not overwritten
+      const changes = [];
+      const set = (name, value) => changes.push(new firebase.firestore.FieldPath(name), value);
+      try {
+        fields.forEach((f) => {
+          if (f.drop.checked) set(f.name, firebase.firestore.FieldValue.delete());
+          else if (f.input.value !== f.before) set(f.name, parse(f.type, f.input.value, f.name));
+        });
+        added.forEach((f) => {
+          const name = f.name.value.trim();
+          if (!name) throw new Error('Give the new field a name');
+          if (name in data) throw new Error(name + ' already exists');
+          set(name, parse(f.type.value, f.value.value, name));
+        });
+        if (!changes.length) return say('Nothing changed.');
+        const removed = fields.filter((f) => f.drop.checked).map((f) => f.name);
+        if (removed.length && !confirm('Remove ' + removed.join(', ') + '?')) return;
+        save.disabled = true;
+        await db.collection(col).doc(id).update(...changes);
+        await open(col, id);
+        say('Saved.');
+      } catch (err) {
+        save.disabled = false;
+        say('Not saved: ' + (err.code || err.message));
+      }
+    };
+
+    $('list').replaceChildren(form);
   }
 
   $('login').onsubmit = async (e) => {
@@ -121,6 +311,7 @@
   auth.onAuthStateChanged((u) => {
     $('login').hidden = Boolean(u);
     $('panel').hidden = !u;
+    $('out').hidden = !u;
     $('list').replaceChildren();
     say('');
     if (u) open();

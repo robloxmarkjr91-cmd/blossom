@@ -34,10 +34,10 @@
   <div class="wrap">
     <span class="eyebrow">Arcade</span>
     <h1>Spin the wheel</h1>
-    <p class="lead">One spin a minute. Land on the jackpot for 100 points.</p>
+    <p class="lead">5 spins every 24 hours. Land on the jackpot for 100 points.</p>
     <div class="stats">
       <div><strong id="heroPoints">0</strong><span>Your points</span></div>
-      <div><strong id="cooldownStat">Ready</strong><span>Next spin</span></div>
+      <div><strong id="spinsLeft">-</strong><span>Spins left</span></div>
       <div><strong>100</strong><span>Top prize</span></div>
     </div>
   </div>
@@ -61,10 +61,10 @@
       </div>
 
       <div class="panel-card">
-        <h3>Cooldown</h3>
+        <h3>Spins</h3>
         <div class="cooldown">
           <div class="cooldown-track"><span class="cooldown-fill" id="bar" style="width:100%"></span></div>
-          <div class="cooldown-text"><span id="cdText">Ready to spin</span><span>1 min</span></div>
+          <div class="cooldown-text"><span id="cdText">Ready to spin</span><span id="resetText"></span></div>
         </div>
       </div>
 
@@ -87,12 +87,14 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <script src="firebase-init.js"></script>
 <script src="shared.js"></script>
+<script src="limits.js"></script>
 <script>
 (() => {
   const GAME_ID = 'spin-wheel';          // must match games.js
   const SPIN_MS = 4600;                  // keep in line with the CSS transition on .wheel
   const $ = (id) => document.getElementById(id);
   const Blossom = window.Blossom;
+  const Limits = window.Limits;
 
   // Each segment: points, weight (chance), and a color. Weights match games.js.
   const PRIZES = [5, 40, 12, 70, 20, 48, 8, 85, 25, 52, 15, 60, 30, 95, 10, 45,
@@ -153,18 +155,21 @@
   function update() {
     const s = Blossom.state;
     const loggedIn = Boolean(s.discordId);
-    const left = Blossom.cooldownLeft(GAME_ID);
-    const pct = left > 0 ? Math.round((1 - left / Blossom.GAME_COOLDOWN_MS) * 100) : 100;
+    const p = Limits.status(GAME_ID);
+    const known = loggedIn && p.loaded;
 
     $('balanceBox').hidden = !loggedIn;
     $('loginLink').hidden = loggedIn;
-    $('points').textContent = s.points;
-    $('heroPoints').textContent = s.points;
-    $('bar').style.width = pct + '%';
-    $('cooldownStat').textContent = left > 0 ? Blossom.formatWait(left) : 'Ready';
+    if (!spinning) {   // do not show the win before the wheel stops
+      $('points').textContent = s.points;
+      $('heroPoints').textContent = s.points;
+    }
+    $('bar').style.width = (known ? (p.left / Limits.LIMIT) * 100 : 100) + '%';
+    $('spinsLeft').textContent = known ? `${p.left}/${Limits.LIMIT}` : '-';
+    $('resetText').textContent = known && p.resetMs ? `Resets in ${Limits.format(p.resetMs)}` : '';
     $('cdText').textContent = !loggedIn
       ? 'Log in on the store page to spin'
-      : left > 0 ? `Next spin in ${Blossom.formatWait(left)}` : 'Ready to spin';
+      : !known ? 'Loading...' : `${p.left} of ${Limits.LIMIT} spins left`;
 
     const btn = $('spinBtn');
     if (!loggedIn) {
@@ -173,19 +178,17 @@
     } else if (spinning) {
       btn.textContent = 'Spinning...';
       btn.disabled = true;
-    } else if (left > 0) {
-      btn.textContent = Blossom.formatWait(left);
-      btn.disabled = true;
     } else {
-      btn.textContent = 'Spin';
-      btn.disabled = false;
+      btn.textContent = known && !p.left ? 'No spins left' : 'Spin';
+      btn.disabled = !known || !p.left;
     }
   }
 
   $('spinBtn').addEventListener('click', async () => {
     if (spinning) return;
     if (!Blossom.state.discordId) return Blossom.toast('Log in on the store page first.');
-    if (Blossom.cooldownLeft(GAME_ID) > 0) return;
+    const p = Limits.status(GAME_ID);
+    if (!p.loaded || !p.left) return;
 
     spinning = true;
     $('result').textContent = '';
@@ -193,28 +196,23 @@
     update();
 
     try {
-      const result = await Blossom.playGame(GAME_ID, pick);
-      if (result.reason === 'COOLDOWN') {
-        spinning = false;
-        update();
-        return Blossom.toast(`Ready in ${Blossom.formatWait(result.waitMs)}.`);
-      }
+      const prize = pick();
+      const result = await Limits.record(GAME_ID, { usePlay: true, points: prize.points });
       if (!result.ok) {
-        spinning = false;
-        update();
-        return Blossom.toast('Could not spin right now. Please try again.');
+        return Blossom.toast(result.reason === 'LIMIT'
+          ? `No spins left. Resets in ${Limits.format(result.resetMs)}.`
+          : 'Could not spin right now. Please try again.');
       }
 
       let quick = false;
       try { quick = localStorage.getItem('quickSpin') === '1'; } catch (e) {}
       if (quick) wheel.style.transitionDuration = '1s';
-      spinTo(result.outcome.index);
+      spinTo(prize.index);
       await new Promise((resolve) => setTimeout(resolve, quick ? 1000 : SPIN_MS));
 
-      const won = result.earned;
-      $('result').textContent = won > 0 ? `+${won} points` : 'No points this time';
-      $('result').classList.toggle('win', won > 0);
-      Blossom.toast(won > 0 ? `You won ${won} points!` : 'No points this time. Try again in a minute.');
+      $('result').textContent = `+${prize.points} points`;
+      $('result').classList.add('win');
+      Blossom.toast(`You won ${prize.points} points!`);
     } catch (err) {
       console.error(err);
       Blossom.toast('Could not spin right now. Please try again.');

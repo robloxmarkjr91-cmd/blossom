@@ -1,13 +1,8 @@
-// Mini games page: Scratch Card, Mystery Box, Tap to Earn, Balloon Pop, and Spin the Wheel (spin.html).
-// Uses firebase-init.js and shared.js (loaded first). Every game has a 1-minute cooldown.
-// Closing a round early cancels it and nothing is paid out.
+// Mini games page: Mystery Box, Tap to Earn, Balloon Pop, and Spin the Wheel (spin.html).
+// Uses firebase-init.js, shared.js and limits.js (loaded first). Each game allows 5 plays per 24 hours.
+// A timed round uses its play when it starts. Closing it early pays nothing.
 
 const GAMES = [
-  {
-    id: 'scratch-card', name: 'Scratch Card', icon: 'SC', cls: 'draw', kind: 'scratch',
-    desc: 'Scratch the card to reveal your points.', range: '10 to 150 pts',
-    outcomes: [{ points: 10, weight: 40 }, { points: 25, weight: 30 }, { points: 50, weight: 18 }, { points: 100, weight: 9 }, { points: 150, weight: 3 }]
-  },
   {
     id: 'mystery-box', name: 'Mystery Box', icon: 'MB', cls: 'chest', kind: 'box',
     desc: 'Open a mystery box for a reward between 20 and 200 points.', range: '20 to 200 pts',
@@ -30,11 +25,10 @@ const GAMES = [
 
 const TAP_MS = 10000;
 const BALLOON_MS = 30000;
-const SCRATCH_DONE = 0.55;                 // share of the card scratched before it reveals
 const BALLOON_COLORS = ['#ff5c93', '#ff8fb8', '#ffd166', '#7fdcaa', '#5ec8ff', '#b47cff'];
 
 const $ = (id) => document.getElementById(id);
-const cardRefs = {};            // gameId -> { btn, bar, text }
+const cardRefs = {};            // gameId -> { btn, bar, text, reset }
 let current = null;             // game whose popup is open
 let running = false;            // a round is in progress or being saved
 let timers = [];
@@ -65,11 +59,11 @@ function buildCards() {
       </div>
       <div class="game-chips">
         <span class="chip">${g.range}</span>
-        <span class="chip">1 min cooldown</span>
+        <span class="chip">${window.Limits.LIMIT} plays per 24h</span>
       </div>
       <div class="cooldown">
         <div class="cooldown-track"><span class="cooldown-fill" id="bar-${g.id}"></span></div>
-        <div class="cooldown-text"><span id="text-${g.id}">Ready</span><span></span></div>
+        <div class="cooldown-text"><span id="text-${g.id}">Ready</span><span id="reset-${g.id}"></span></div>
       </div>
       <div class="game-foot">
         <div class="reward">Reward <b>${g.range}</b></div>
@@ -77,7 +71,7 @@ function buildCards() {
       </div>`;
     wrap.appendChild(card);
 
-    cardRefs[g.id] = { btn: $(`btn-${g.id}`), bar: $(`bar-${g.id}`), text: $(`text-${g.id}`) };
+    cardRefs[g.id] = { btn: $(`btn-${g.id}`), bar: $(`bar-${g.id}`), text: $(`text-${g.id}`), reset: $(`reset-${g.id}`) };
     cardRefs[g.id].btn.addEventListener('click', () => {
       if (!window.Blossom.state.discordId) return (window.location.href = 'store.html');
       if (g.kind === 'link') return (window.location.href = g.href);
@@ -87,10 +81,11 @@ function buildCards() {
 }
 
 function render() {
-  const { Blossom } = window;
+  const { Blossom, Limits } = window;
   const s = Blossom.state;
   const loggedIn = Boolean(s.discordId);
   let ready = 0;
+  let total = 0;
 
   $('balanceBox').hidden = !loggedIn;
   $('loginLink').hidden = loggedIn;
@@ -100,32 +95,28 @@ function render() {
   GAMES.forEach((g) => {
     const refs = cardRefs[g.id];
     if (!refs) return;
-    const left = Blossom.cooldownLeft(g.id);
-    if (loggedIn && left === 0) ready++;
+    const p = Limits.status(g.id);
+    if (loggedIn && p.loaded && p.left > 0) { ready++; total += p.left; }
 
-    const pct = left > 0 ? Math.round((1 - left / Blossom.GAME_COOLDOWN_MS) * 100) : 100;
-    refs.bar.style.width = `${pct}%`;
+    refs.bar.style.width = `${loggedIn && p.loaded ? (p.left / Limits.LIMIT) * 100 : 100}%`;
+    refs.reset.textContent = loggedIn && p.resetMs ? `Resets in ${Limits.format(p.resetMs)}` : '';
 
     if (!loggedIn) {
       refs.text.textContent = 'Log in to play';
       refs.btn.textContent = 'Log in';
       refs.btn.disabled = false;
-    } else if (g.kind === 'link') {
-      refs.text.textContent = left > 0 ? `Ready in ${Blossom.formatWait(left)}` : 'Ready';
-      refs.btn.textContent = 'Open';
-      refs.btn.disabled = false;
-    } else if (left > 0) {
-      refs.text.textContent = `Ready in ${Blossom.formatWait(left)}`;
-      refs.btn.textContent = Blossom.formatWait(left);
+    } else if (!p.loaded) {
+      refs.text.textContent = 'Loading...';
+      refs.btn.textContent = 'Play';
       refs.btn.disabled = true;
     } else {
-      refs.text.textContent = 'Ready';
-      refs.btn.textContent = 'Play';
-      refs.btn.disabled = false;
+      refs.text.textContent = `${p.left} of ${Limits.LIMIT} plays left`;
+      refs.btn.textContent = g.kind === 'link' ? 'Open' : p.left ? 'Play' : 'No plays left';
+      refs.btn.disabled = g.kind !== 'link' && !p.left;
     }
   });
 
-  $('readyCount').textContent = loggedIn ? `${ready}/${GAMES.length}` : '0';
+  $('readyCount').textContent = loggedIn ? total : '0';
   $('status').textContent = loggedIn
     ? `${ready} of ${GAMES.length} games ready`
     : 'Log in on the store page to play.';
@@ -147,10 +138,10 @@ function closeGame() {
 }
 
 function openGame(game) {
-  const { Blossom } = window;
   if (running) return;
-  const left = Blossom.cooldownLeft(game.id);
-  if (left > 0) return Blossom.toast(`${game.name} is ready in ${Blossom.formatWait(left)}.`);
+  const p = window.Limits.status(game.id);
+  if (!p.loaded) return;
+  if (!p.left) return window.Blossom.toast(limitMessage(game, p.resetMs));
 
   current = game;
   $('playTag').textContent = game.range;
@@ -159,108 +150,51 @@ function openGame(game) {
   $('playResult').textContent = '';
   $('playModal').hidden = false;
 
-  if (game.kind === 'scratch') startScratch(game);
   if (game.kind === 'box') startBox(game);
   if (game.kind === 'tap') startTap(game);
   if (game.kind === 'balloon') startBalloon(game);
 }
 
-// Save the round: charge the cooldown and add the points. Called once per round.
-async function settle(points) {
-  const { Blossom } = window;
-  const game = current;
-  if (!game) return;
-  running = true;
-  const result = await Blossom.playGame(game.id, () => ({ points }));
-  running = false;
+const limitMessage = (game, ms) => `No ${game.name} plays left. Resets in ${window.Limits.format(ms)}.`;
 
-  if (!result.ok) {
-    const msg = result.reason === 'COOLDOWN'
-      ? `${game.name} is ready in ${Blossom.formatWait(result.waitMs)}.`
-      : 'Could not save this round. Please try again.';
-    $('playResult').textContent = msg;
-    Blossom.toast(msg);
-    return;
-  }
-  $('playResult').textContent = points > 0
-    ? `+${points} points added. Come back in 1 minute.`
-    : 'No points this time. Come back in 1 minute.';
-  Blossom.toast(`${game.name}: +${points} points!`);
+function showError(game, result) {
+  const msg = result.reason === 'LIMIT'
+    ? limitMessage(game, result.resetMs)
+    : 'Could not save this round. Please try again.';
+  $('playResult').textContent = msg;
+  window.Blossom.toast(msg);
 }
 
-// ---------- Scratch Card ----------
-function startScratch(game) {
-  const reward = pickOutcome(game).points;
-  const stage = $('playStage');
-  stage.innerHTML = `
-    <div class="scratch">
-      <div class="scratch-under"><b>${reward}</b><span>points</span></div>
-      <canvas class="scratch-canvas" width="320" height="180" aria-label="Scratch here"></canvas>
-    </div>
-    <p class="stage-hint">Scratch the card with your finger or mouse</p>`;
+function showWin(game, points) {
+  const { left } = window.Limits.status(game.id);
+  $('playResult').textContent = points > 0
+    ? `+${points} points added. ${left} play${left === 1 ? '' : 's'} left.`
+    : 'No points this time.';
+  window.Blossom.toast(`${game.name}: +${points} points!`);
+}
 
-  const canvas = stage.querySelector('canvas');
-  const ctx = canvas.getContext('2d');
-  const grad = ctx.createLinearGradient(0, 0, 320, 180);
-  grad.addColorStop(0, '#8d96a8');
-  grad.addColorStop(0.5, '#dfe4ee');
-  grad.addColorStop(1, '#737c8e');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 320, 180);
-  ctx.fillStyle = 'rgba(255, 255, 255, .45)';
-  ctx.font = '600 15px Inter, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('SCRATCH HERE', 160, 96);
-  ctx.globalCompositeOperation = 'destination-out';
+// Timed rounds: use one play before the round starts. False if it cannot start.
+async function beginRound(game) {
+  if (running) return false;
+  running = true;
+  $('startBtn').disabled = true;
+  const result = await window.Limits.record(game.id, { usePlay: true });
+  if (current !== game || !$('startBtn')) return false;   // popup was closed
+  if (!result.ok) {
+    running = false;
+    $('startBtn').disabled = false;
+    showError(game, result);
+    return false;
+  }
+  return true;
+}
 
-  let scratching = false;
-  let finished = false;
-  let moves = 0;
-
-  const pos = (e) => {
-    const r = canvas.getBoundingClientRect();
-    return {
-      x: (e.clientX - r.left) * canvas.width / r.width,
-      y: (e.clientY - r.top) * canvas.height / r.height
-    };
-  };
-  const scratchAt = (p) => {
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, 16, 0, Math.PI * 2);
-    ctx.fill();
-  };
-  const revealedShare = () => {
-    const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-    let clear = 0;
-    let total = 0;
-    for (let i = 3; i < data.length; i += 4 * 12) {
-      total++;
-      if (data[i] === 0) clear++;
-    }
-    return clear / total;
-  };
-
-  canvas.addEventListener('pointerdown', (e) => {
-    if (finished) return;
-    scratching = true;
-    canvas.setPointerCapture(e.pointerId);
-    scratchAt(pos(e));
-  });
-  canvas.addEventListener('pointermove', (e) => {
-    if (!scratching || finished) return;
-    scratchAt(pos(e));
-    moves++;
-    if (moves % 8 === 0 && revealedShare() >= SCRATCH_DONE) {
-      finished = true;
-      canvas.style.transition = 'opacity .3s ease';
-      canvas.style.opacity = '0';
-      settle(reward);
-    }
-  });
-  const stop = () => { scratching = false; };
-  canvas.addEventListener('pointerup', stop);
-  canvas.addEventListener('pointercancel', stop);
-  canvas.addEventListener('pointerleave', stop);
+// Timed rounds: add the points when time is up
+async function endRound(game, points) {
+  const result = await window.Limits.record(game.id, { points });
+  running = false;
+  if (!result.ok) return showError(game, result);
+  showWin(game, points);
 }
 
 // ---------- Mystery Box ----------
@@ -274,16 +208,21 @@ function startBox(game) {
     <p class="stage-hint">Tap the box to open it</p>`;
 
   const btn = $('boxBtn');
-  btn.addEventListener('click', () => {
+  btn.addEventListener('click', async () => {
     if (running || btn.classList.contains('open')) return;
     running = true;
     const reward = pickOutcome(game).points;
     btn.classList.add('shake');
+    // The play and the reward are saved together, before the box opens
+    const result = await window.Limits.record(game.id, { usePlay: true, points: reward });
     setTimeout(() => {
+      running = false;
+      if (current !== game) return;
       btn.classList.remove('shake');
+      if (!result.ok) return showError(game, result);
       btn.classList.add('open');
       $('boxBody').textContent = `${reward}`;
-      settle(reward);
+      showWin(game, reward);
     }, 700);
   });
 }
@@ -304,9 +243,8 @@ function startTap(game) {
   let endAt = 0;
   const coin = $('coinBtn');
 
-  $('startBtn').addEventListener('click', () => {
-    if (running) return;
-    running = true;
+  $('startBtn').addEventListener('click', async () => {
+    if (!await beginRound(game)) return;
     taps = 0;
     endAt = Date.now() + TAP_MS;
     $('startBtn').hidden = true;
@@ -319,7 +257,7 @@ function startTap(game) {
       if (left <= 0) {
         clearInterval(t);
         coin.disabled = true;
-        settle(Math.min(taps, 100));
+        endRound(game, Math.min(taps, 100));
       }
     }, 100);
     timers.push(t);
@@ -348,9 +286,8 @@ function startBalloon(game) {
   let endAt = 0;
   const field = $('field');
 
-  $('startBtn').addEventListener('click', () => {
-    if (running) return;
-    running = true;
+  $('startBtn').addEventListener('click', async () => {
+    if (!await beginRound(game)) return;
     pops = 0;
     endAt = Date.now() + BALLOON_MS;
     $('startBtn').hidden = true;
@@ -381,7 +318,7 @@ function startBalloon(game) {
         clearInterval(spawn);
         clearInterval(tick);
         field.querySelectorAll('.balloon').forEach((el) => { el.style.pointerEvents = 'none'; });
-        settle(Math.min(pops * 5, 100));
+        endRound(game, Math.min(pops * 5, 100));
       }
     }, 100);
     timers.push(spawn, tick);

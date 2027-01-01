@@ -34,11 +34,11 @@
   <div class="wrap">
     <span class="eyebrow">Arcade</span>
     <h1>Mini games</h1>
-    <p class="lead">Play a game, earn points, then spend them in the store. Every game is ready again one minute after you play.</p>
+    <p class="lead">Play a game, earn points, then spend them in the store. Each game gives you 5 plays, and they reset after 24 hours.</p>
     <div class="stats">
       <div><strong id="heroPoints">0</strong><span>Your points</span></div>
-      <div><strong id="readyCount">0</strong><span>Ready now</span></div>
-      <div><strong>1 min</strong><span>Cooldown</span></div>
+      <div><strong id="readyCount">0</strong><span>Plays left</span></div>
+      <div><strong>24h</strong><span>Reset</span></div>
     </div>
   </div>
 </section>
@@ -76,6 +76,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <script src="firebase-init.js"></script>
 <script src="shared.js"></script>
+<script src="limits.js"></script>
 <script src="games.js"></script>
 </body>
 </html>
