@@ -77,6 +77,7 @@
     <div id="panel" class="db" hidden>
       <div class="panel-card">
         <div class="top-actions"><button type="button" class="btn btn-primary" id="new">Add item</button></div>
+        <input type="search" data-find="shelf" placeholder="Search store items" aria-label="Search store items">
         <div class="shelf" id="shelf"></div>
       </div>
       <dialog id="editor" class="sheet"><form id="itemForm">
@@ -94,7 +95,7 @@
         <div class="actions"><button class="btn btn-primary" id="saveItem">Save item</button><button type="button" class="btn btn-ghost" id="close">Cancel</button></div>
         <p class="muted" id="formMsg" role="status"></p>
       </form></dialog>
-      <div class="panel-card"><div class="crumbs" id="path"></div><div id="list"></div></div>
+      <div class="panel-card"><h3>Database</h3><div class="crumbs" id="path"></div><input type="search" data-find="list" placeholder="Search by name, item or ID" aria-label="Search database"><div id="list"></div></div>
 
     </div>
     <p id="msg" class="muted" role="status"></p>
@@ -142,6 +143,7 @@
     if (col) $('path').append(' / ', button(col, () => open(col), ''));
     if (id) $('path').append(' / ' + id);
     $('list').replaceChildren();
+    document.querySelector('[data-find=list]').value = '';
     if (!col) return $('list').append(...COLLECTIONS.map((c) => button('📁 ' + c, () => open(c))));
 
     say('Loading...');
@@ -152,7 +154,11 @@
       if (id) {
         viewRecord(col, id, snap.data() || {});
       } else {
-        $('list').append(...snap.docs.map((d) => button('📄 ' + d.id, () => open(col, d.id))));
+        $('list').append(...snap.docs.map((d) => {
+          const v = d.data();
+          const title = [v.name || v.itemName, v.minecraftName || v.username || v.discordName, v.status].filter(Boolean).join(' · ');
+          return button('📄 ' + (title ? `${title}  (${d.id})` : d.id), () => open(col, d.id));
+        }));
         say(snap.size === 200 ? 'Showing the first 200 records.' : `${snap.size} records`);
       }
     } catch (err) {
@@ -305,6 +311,20 @@
 
     $('list').replaceChildren(form);
   }
+
+  // Hide whatever does not match the search box
+  document.querySelectorAll('[data-find]').forEach((box) => {
+    const target = $(box.dataset.find);
+    const filter = () => {
+      const q = box.value.trim().toLowerCase();
+      [...target.children].forEach((row) => {
+        const match = row.textContent.toLowerCase().includes(q);
+        row.style.display = match || row.matches('form, .actions') ? '' : 'none';
+      });
+    };
+    box.oninput = filter;
+    new MutationObserver(filter).observe(target, { childList: true });
+  });
 
   $('login').onsubmit = async (e) => {
     e.preventDefault();
