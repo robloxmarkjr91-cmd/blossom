@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#08090a">
+<title>Account | Blossom Store</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap nav-inner">
+    <a class="brand" href="store.html"><span class="brand-mark">B</span>Blossom Store</a>
+    <nav class="nav-links">
+      <a href="store.html">Store</a>
+      <a href="games.html">Games</a>
+      <a href="tasks.html">Tasks</a>
+      <a href="how.html">How it works</a>
+      <a href="faq.html">FAQ</a>
+      <a href="account.html" class="active-link">Account</a>
+    </nav>
+    <div class="nav-actions">
+      <div class="balance" id="balanceBox" hidden>Points <strong id="points">0</strong></div>
+      <a class="btn btn-primary" id="loginLink" href="store.html">Log in</a>
+    </div>
+  </div>
+</header>
+
+<section class="page-hero">
+  <div class="wrap">
+    <h1>Your account</h1>
+    <p class="lead" id="who">Log in on the store page to see your account.</p>
+    <div class="stats">
+      <div><strong id="heroPoints">0</strong><span>Your points</span></div>
+      <div><strong id="taskCount">0</strong><span>Tasks pending</span></div>
+      <div><strong id="gameCount">0</strong><span>Games ready</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="page-section">
+  <div class="wrap" style="display:grid;gap:14px">
+    <div class="panel-card"><h3>Pending tasks</h3><ul class="odds-list" id="pending"></ul><p><a href="tasks.html">Claim on the Tasks page</a></p></div>
+    <div class="panel-card"><h3>Games</h3><ul class="odds-list" id="gameList"></ul><p><a href="games.html">Open Games</a></p></div>
+    <div class="panel-card"><h3>Purchases</h3><ul class="odds-list" id="items"></ul></div>
+    <div class="panel-card">
+      <h3>Settings</h3>
+      <div class="mc-box" id="mcBox" hidden>
+        <label for="mcInput">Minecraft username</label>
+        <div class="mc-row">
+          <input id="mcInput" type="text" maxlength="16" placeholder="Your Minecraft name" autocomplete="off">
+          <button class="btn btn-ghost btn-sm" id="mcSave" type="button">Save</button>
+        </div>
+        <p class="muted mc-hint">Items are delivered to this name.</p>
+      </div>
+      <p><label><input type="checkbox" id="quick"> Quick spin (shorter wheel animation, this device only)</label></p>
+      <button class="btn btn-ghost" id="logoutBtn" type="button" hidden>Log out</button>
+    </div>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <div class="copy">© Blossom Store. All rights reserved.</div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script src="firebase-init.js"></script>
+<script src="shared.js"></script>
+<script>
+(() => {
+  const Blossom = window.Blossom;
+  const $ = (id) => document.getElementById(id);
+  // Keep these in line with tasks.html and games.js
+  const TASKS = [
+    ['daily-checkin', 'Daily check-in', 10, true],
+    ['save-minecraft', 'Save your Minecraft name', 20],
+    ['store-login', 'Log in on the store', 5],
+    ['join-discord', 'Join our Discord', 25]
+  ];
+  const GAMES = [['scratch-card', 'Scratch Card'], ['mystery-box', 'Mystery Box'], ['tap-to-earn', 'Tap to Earn'], ['balloon-pop', 'Balloon Pop'], ['spin-wheel', 'Spin the Wheel']];
+  const row = (a, b) => `<li><span>${a}</span><b>${b}</b></li>`;
+
+  const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  let watchedId = null;
+  let stops = [];
+  let orders = [];
+  let owned = [];
+  const names = {};   // product id -> name
+
+  function renderItems() {
+    const done = orders.filter((o) => o.status === 'delivered').map((o) => o.itemId);
+    const rows = orders.filter((o) => o.status === 'pending')
+      .map((o) => row(esc(o.itemName || o.itemId), 'Pending'))
+      .concat([...new Set([...owned, ...done])].map((id) =>
+        row(esc(names[id] || (orders.find((o) => o.itemId === id) || {}).itemName || id), 'Owned')));
+    $('items').innerHTML = !watchedId ? row('Log in to see purchases', '') : rows.join('') || row('Nothing yet', '');
+  }
+
+  // Orders and owned items, read the same way the store reads them
+  function watchItems(id) {
+    if (id && !auth.currentUser) return;   // wait for sign-in
+    if (id === watchedId) return;
+    stops.forEach((stop) => stop());
+    stops = [];
+    orders = [];
+    owned = [];
+    watchedId = id;
+    if (!id) return;
+    const fail = () => Blossom.toast('Could not load your purchases.');
+    stops = [
+      db.collection('orders').where('discordId', '==', id).onSnapshot((snap) => {
+        orders = snap.docs.map((d) => d.data());
+        renderItems();
+      }, fail),
+      db.collection('users').doc(id).onSnapshot((doc) => {
+        owned = (doc.data() || {}).owned || [];
+        renderItems();
+      }, fail)
+    ];
+    db.collection('products').where('active', '==', true).get().then((snap) => {
+      snap.docs.forEach((d) => { names[d.id] = d.data().name || d.id; });
+      renderItems();
+    }).catch(() => {});
+  }
+
+  $('mcSave').addEventListener('click', async () => {
+    const name = $('mcInput').value.trim();
+    if (!Blossom.state.discordId) return;
+    if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) return Blossom.toast('Use 3 to 16 letters, numbers or _.');
+    try {
+      await db.collection('users').doc(Blossom.state.discordId).set({ minecraftName: name }, { merge: true });
+      Blossom.toast('Minecraft username saved.');
+    } catch (err) {
+      console.error(err);
+      Blossom.toast('Could not save your username. Please try again.');
+    }
+  });
+
+  $('logoutBtn').addEventListener('click', () => {
+    localStorage.removeItem('blossom-discord-id');   // same key as the store
+    location.reload();
+  });
+
+  function render() {
+    const s = Blossom.state;
+    const on = Boolean(s.discordId);
+    watchItems(s.discordId);
+    renderItems();
+    $('mcBox').hidden = $('logoutBtn').hidden = !on;
+    if (document.activeElement !== $('mcInput') && $('mcInput').dataset.saved !== s.minecraftName) {
+      $('mcInput').value = $('mcInput').dataset.saved = s.minecraftName;
+    }
+    $('balanceBox').hidden = !on;
+    $('loginLink').hidden = on;
+    $('points').textContent = $('heroPoints').textContent = s.points;
+    $('who').textContent = on ? `Logged in with Discord ID ${s.discordId}` : 'Log in on the store page to see your account.';
+
+    const pending = on ? TASKS.filter(([id, , , daily]) => daily ? s.tasksDone[id] !== Blossom.dayKey() : !s.tasksDone[id]) : [];
+    $('taskCount').textContent = pending.length;
+    $('pending').innerHTML = !on ? row('Log in to see tasks', '')
+      : pending.length ? pending.map(([, name, pts]) => row(name, `+${pts} pts`)).join('')
+      : row('All tasks claimed', '');
+
+    let ready = 0;
+    $('gameList').innerHTML = GAMES.map(([id, name]) => {
+      if (!on) return row(name, 'Log in');
+      const left = Blossom.cooldownLeft(id);
+      if (!left) ready++;
+      return row(name, left ? Blossom.formatWait(left) : 'Ready');
+    }).join('');
+    $('gameCount').textContent = ready;
+  }
+
+  try { $('quick').checked = localStorage.getItem('quickSpin') === '1'; } catch (e) {}
+  $('quick').addEventListener('change', (e) => {
+    try { localStorage.setItem('quickSpin', e.target.checked ? '1' : '0'); } catch (err) {}
+  });
+
+  Blossom.subscribe(render);
+  setInterval(render, 1000);
+})();
+</script>
+</body>
+</html>

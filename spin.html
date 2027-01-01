@@ -21,6 +21,7 @@
       <a href="tasks.html">Tasks</a>
       <a href="how.html">How it works</a>
       <a href="faq.html">FAQ</a>
+      <a href="account.html">Account</a>
     </nav>
     <div class="nav-actions">
       <div class="balance" id="balanceBox" hidden>Points <strong id="points">0</strong></div>
@@ -94,14 +95,15 @@
   const Blossom = window.Blossom;
 
   // Each segment: points, weight (chance), and a color. Weights match games.js.
-  const SEGMENTS = [
-    { points: 10,  weight: 30, color: '#1d2028' },
-    { points: 20,  weight: 25, color: '#ff5c93' },
-    { points: 30,  weight: 20, color: '#15171d' },
-    { points: 50,  weight: 13, color: '#ff8fb8' },
-    { points: 75,  weight: 8,  color: '#1d2028' },
-    { points: 100, weight: 4,  color: '#ffd166' }
-  ].map((s, i) => ({ ...s, index: i }));
+  const PRIZES = [5, 40, 12, 70, 20, 48, 8, 85, 25, 52, 15, 60, 30, 95, 10, 45,
+                  22, 75, 32, 55, 18, 100, 28, 58, 35, 72, 38, 80, 42, 65, 50, 90];
+  const COLORS = ['#1d2028', '#ff5c93', '#15171d', '#c2407a'];
+  // Bigger prizes are rarer
+  const SEGMENTS = PRIZES.map((points, index) => ({
+    points, index,
+    weight: points <= 20 ? 10 : points <= 40 ? 7 : points <= 60 ? 4 : points <= 90 ? 2 : 1,
+    color: points === 100 ? '#b8860b' : COLORS[index % 4]
+  }));
 
   const SEG_ANGLE = 360 / SEGMENTS.length;
   const wheel = $('wheel');
@@ -145,7 +147,7 @@
   $('odds').innerHTML = SEGMENTS
     .slice()
     .sort((a, b) => a.points - b.points)
-    .map((s) => `<li><span>${s.points} pts</span><b>${Math.round((s.weight / total) * 100)}%</b></li>`)
+    .map((s) => `<li><span>${s.points} pts</span><b>${((s.weight / total) * 100).toFixed(1)}%</b></li>`)
     .join('');
 
   function update() {
@@ -203,8 +205,11 @@
         return Blossom.toast('Could not spin right now. Please try again.');
       }
 
+      let quick = false;
+      try { quick = localStorage.getItem('quickSpin') === '1'; } catch (e) {}
+      if (quick) wheel.style.transitionDuration = '1s';
       spinTo(result.outcome.index);
-      await new Promise((resolve) => setTimeout(resolve, SPIN_MS));
+      await new Promise((resolve) => setTimeout(resolve, quick ? 1000 : SPIN_MS));
 
       const won = result.earned;
       $('result').textContent = won > 0 ? `+${won} points` : 'No points this time';

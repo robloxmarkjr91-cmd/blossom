@@ -22,13 +22,9 @@ const GAMES = [
     desc: 'Pop as many balloons as you can in 30 seconds. Up to 100 points.', range: '5 per balloon, max 100'
   },
   {
-    // The wheel has its own page. Keep these outcomes in line with spin.html.
+    // The wheel has its own page. The prizes and odds are set in spin.html.
     id: 'spin-wheel', name: 'Spin the Wheel', icon: 'SW', cls: 'spin', kind: 'link', href: 'spin.html',
-    desc: 'Spin the big wheel for a chance at up to 100 points.', range: '10 to 100 pts',
-    outcomes: [
-      { points: 10, weight: 30 }, { points: 20, weight: 25 }, { points: 30, weight: 20 },
-      { points: 50, weight: 13 }, { points: 75, weight: 8 }, { points: 100, weight: 4 }
-    ]
+    desc: 'Spin the big wheel for a chance at up to 100 points.', range: '5 to 100 pts'
   }
 ];
 
