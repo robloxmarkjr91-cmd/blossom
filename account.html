@@ -46,6 +46,7 @@
   <div class="wrap" style="display:grid;gap:14px">
     <div class="panel-card"><h3>Pending tasks</h3><ul class="odds-list" id="pending"></ul><p><a href="tasks.html">Claim on the Tasks page</a></p></div>
     <div class="panel-card"><h3>Games</h3><ul class="odds-list" id="gameList"></ul><p><a href="games.html">Open Games</a></p></div>
+    <div class="panel-card"><h3>Rank shop</h3><p class="muted">Buy ranks with your points. The same purchases appear in your inventory.</p><div id="rankList" class="rank-scroll"></div><a class="btn btn-ghost" href="store.html?view=ranks">Open rank shop</a></div>
     <div class="panel-card"><h3>Purchases</h3><ul class="odds-list" id="items"></ul></div>
     <div class="panel-card">
       <h3>Settings</h3>
@@ -114,6 +115,7 @@
     orders = [];
     owned = [];
     watchedId = id;
+    $('rankList').textContent = id ? 'Loading ranks...' : 'Log in to browse ranks.';
     if (!id) return;
     const fail = () => Blossom.toast('Could not load your purchases.');
     stops = [
@@ -128,6 +130,15 @@
     ];
     db.collection('products').where('active', '==', true).get().then((snap) => {
       snap.docs.forEach((d) => { names[d.id] = d.data().name || d.id; });
+      const ranks = snap.docs.filter(d => d.data().category === 'Ranks').sort((a,b) => (a.data().order || 0) - (b.data().order || 0));
+      const list = $('rankList'); list.replaceChildren();
+      ranks.forEach(d => {
+        const data = d.data(), a = document.createElement('a');
+        a.className = 'rank-entry'; a.href = 'store.html?view=ranks&item=' + encodeURIComponent(d.id);
+        a.textContent = (data.name || d.id) + ' · ' + (Number(data.price) || 0) + ' pts';
+        list.append(a);
+      });
+      if (!ranks.length) list.textContent = 'No ranks available yet.';
       renderItems();
     }).catch(() => {});
   }
@@ -190,5 +201,5 @@
   setInterval(render, 1000);
 })();
 </script>
-</body>
+<script src="menu.js"></script></body>
 </html>

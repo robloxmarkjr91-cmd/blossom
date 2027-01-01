@@ -81,13 +81,17 @@
         <summary>+ Add product</summary>
         <form id="add">
           <label>name<input name="name" required placeholder="blossom crate"></label>
-          <label>category<select name="category"><option>Ranks</option><option>Roles</option><option>Kits</option><option selected>Loot</option><option>Others</option></select></label>
+          <label>category<select name="category"><option>Others</option><option>Kits</option><option>Ranks</option></select></label>
           <label>desc<textarea name="desc" rows="3" required></textarea></label>
           <label>price<input name="price" type="number" min="0" step="1" required></label>
           <label>order<input name="order" type="number" step="1" value="1" required></label>
           <label>tag (blank uses the category)<input name="tag"></label>
           <label>delivery<select name="delivery"><option value="minecraft">minecraft</option><option value="instant">instant</option></select></label>
-          <label><input name="active" type="checkbox" checked> active</label>
+          <label>Image upload (optional, max 400 KB)<input name="imageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+<label>Image URL (optional)<input name="imageUrl" type="url" placeholder="https://..."></label>
+<label>Interactive control<select name="control"><option value="none">None</option><option value="slider">Slider</option><option value="buttons">Clickable options</option></select></label>
+<label>Options (one per line)<textarea name="options" rows="3"></textarea></label>
+<label><input name="active" type="checkbox" checked> active</label>
           <div><button class="btn btn-primary">Add product</button></div>
         </form>
       </details>
@@ -213,6 +217,11 @@
   function viewRecord(col, id, data) {
     const actions = el('div', '', 'actions');
     actions.append(button('Edit', () => editRecord(col, id, data), 'btn btn-primary btn-sm'));
+    if (col === 'products') actions.append(button('Delete product', async () => {
+      if (!confirm('Delete this product? Existing orders are not deleted.')) return;
+      try { await db.collection(col).doc(id).delete(); await open(col); say('Product deleted.'); }
+      catch (err) { say('Delete failed: ' + err.message); }
+    }, 'btn btn-ghost btn-sm'));
     $('list').replaceChildren(actions, ...Object.keys(data).sort().map((k) => {
       const row = el('div', '', 'item');
       row.append(el('span', k + ': '), show(data[k]));
@@ -323,16 +332,28 @@
     const name = f.name.value.trim();
     const category = f.category.value;
     // Same ID style as your records, such as loot-blossom-crate
-    const prefix = { Ranks: 'rank', Roles: 'role', Kits: 'kit', Loot: 'loot', Others: 'other' }[category];
+    const prefix = { Ranks: 'rank', Kits: 'kit', Others: 'other' }[category];
     const slug = name.toLowerCase().replace(/\+/g, ' plus').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     if (!slug) return say('Use letters or numbers in the name.');
     const id = `${prefix}-${slug}`;
     const ref = db.collection('products').doc(id);
     try {
+      let image = f.imageUrl.value.trim();
+      const file = f.imageFile.files[0];
+      if (file) {
+        if (file.size > 400 * 1024) throw new Error('Image must be 400 KB or smaller.');
+        if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) throw new Error('Unsupported image type.');
+        image = await new Promise((resolve, reject) => {
+          const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(file);
+        });
+      }
+      const options = f.options.value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+      if (f.control.value !== 'none' && !options.length) throw new Error('Add at least one option.');
+
       await db.runTransaction(async (tx) => {
         if ((await tx.get(ref)).exists) throw new Error(id + ' already exists');
         tx.set(ref, {
-          active: f.active.checked, category, desc: f.desc.value.trim(), name,
+          active: f.active.checked, category, desc: f.desc.value.trim(), name, image, options, control: f.control.value,
           order: Number(f.order.value), price: Number(f.price.value),
           tag: f.tag.value.trim() || category, delivery: f.delivery.value
         });
@@ -346,5 +367,5 @@
   };
 })();
 </script>
-</body>
+<script src="menu.js"></script></body>
 </html>
