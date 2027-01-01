@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Database | Blossom Admin</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+  .fm { max-width: 720px; margin: 0 auto; padding: 16px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .88rem; }
+  .fm input, .fm select, .fm textarea { width: 100%; box-sizing: border-box; background: var(--bg-elev); color: var(--text); border: 1px solid var(--border-strong); border-radius: 6px; padding: 9px; font: inherit; margin: 3px 0 10px; }
+  .box { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-top: 12px; overflow: hidden; }
+  .path { padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  .path button { background: none; border: 0; color: var(--accent-2); font: inherit; cursor: pointer; padding: 0; }
+  .item { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--border); color: var(--text); font: inherit; padding: 11px 14px; overflow-wrap: anywhere; }
+  button.item { cursor: pointer; }
+  button.item:hover { background: var(--surface-2); }
+  .item span { color: var(--muted); }
+  form { padding: 14px; }
+  .fm input[type=checkbox] { width: auto; }
+</style>
+</head>
+<body>
+<main class="fm">
+  <h1>Blossom database</h1>
+
+  <form class="box" id="login">
+    <label>Admin email<input id="email" type="email" required></label>
+    <label>Password<input id="pass" type="password" required></label>
+    <button class="btn btn-primary">Log in</button>
+  </form>
+
+  <div id="panel" hidden>
+    <button class="btn btn-ghost btn-sm" id="out" type="button">Log out</button>
+    <div class="box"><div class="path" id="path"></div><div id="list"></div></div>
+
+    <details class="box" id="adder" hidden>
+      <summary class="path">+ Add product</summary>
+      <form id="add">
+        <label>name<input name="name" required placeholder="blossom crate"></label>
+        <label>category<select name="category"><option>Ranks</option><option>Roles</option><option>Kits</option><option selected>Loot</option><option>Others</option></select></label>
+        <label>desc<textarea name="desc" rows="3" required></textarea></label>
+        <label>price<input name="price" type="number" min="0" step="1" required></label>
+        <label>order<input name="order" type="number" step="1" value="1" required></label>
+        <label>tag (blank uses the category)<input name="tag"></label>
+        <label>delivery<select name="delivery"><option value="minecraft">minecraft</option><option value="instant">instant</option></select></label>
+        <label><input name="active" type="checkbox" checked> active</label>
+        <p><button class="btn btn-primary">Add product</button></p>
+      </form>
+    </details>
+  </div>
+  <p id="msg" role="status"></p>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script src="firebase-init.js"></script>
+<script>
+(() => {
+  // A separate app, so the admin login does not replace the store's login
+  const app = firebase.initializeApp(firebase.app().options, 'admin');
+  const auth = app.auth();
+  const db = app.firestore();
+  const $ = (id) => document.getElementById(id);
+  // The web SDK cannot list collections, so add new ones here
+  const COLLECTIONS = ['discord_links', 'kaira_points', 'link_codes', 'orders', 'products', 'purchases', 'server_status', 'users'];
+  let view = 0;
+
+  const say = (t) => { $('msg').textContent = t; };
+  const el = (tag, text, cls) => {
+    const n = document.createElement(tag);
+    n.textContent = text;
+    if (cls) n.className = cls;
+    return n;
+  };
+  const button = (text, fn, cls = 'item') => {
+    const b = el('button', text, cls);
+    b.type = 'button';
+    b.onclick = fn;
+    return b;
+  };
+  const show = (v) => v && v.toDate ? v.toDate().toLocaleString() : JSON.stringify(v);
+
+  async function open(col, id) {
+    const mine = ++view;
+    say('');
+    $('path').replaceChildren(button('root', () => open(), ''));
+    if (col) $('path').append(' / ', button(col, () => open(col), ''));
+    if (id) $('path').append(' / ' + id);
+    $('adder').hidden = col !== 'products' || Boolean(id);
+    $('list').replaceChildren();
+    if (!col) return $('list').append(...COLLECTIONS.map((c) => button('📁 ' + c, () => open(c))));
+
+    say('Loading...');
+    try {
+      const snap = id ? await db.collection(col).doc(id).get() : await db.collection(col).limit(200).get();
+      if (mine !== view) return;
+      say('');
+      if (id) {
+        Object.entries(snap.data() || {}).sort().forEach(([k, v]) => {
+          const row = el('div', '', 'item');
+          row.append(el('span', k + ': '), show(v));
+          $('list').append(row);
+        });
+      } else {
+        $('list').append(...snap.docs.map((d) => button('📄 ' + d.id, () => open(col, d.id))));
+        say(snap.size === 200 ? 'Showing the first 200 records.' : `${snap.size} records`);
+      }
+    } catch (err) {
+      say(`Could not read this. Check that your rules allow UID ${auth.currentUser.uid}. (${err.code})`);
+    }
+  }
+
+  $('login').onsubmit = async (e) => {
+    e.preventDefault();
+    try { await auth.signInWithEmailAndPassword($('email').value, $('pass').value); $('pass').value = ''; }
+    catch (err) { say('Login failed: ' + err.code); }
+  };
+  $('out').onclick = () => auth.signOut();
+  auth.onAuthStateChanged((u) => {
+    $('login').hidden = Boolean(u);
+    $('panel').hidden = !u;
+    $('list').replaceChildren();
+    say('');
+    if (u) open();
+  });
+
+  $('add').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target.elements;
+    const name = f.name.value.trim();
+    const category = f.category.value;
+    // Same ID style as your records, such as loot-blossom-crate
+    const prefix = { Ranks: 'rank', Roles: 'role', Kits: 'kit', Loot: 'loot', Others: 'other' }[category];
+    const slug = name.toLowerCase().replace(/\+/g, ' plus').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    if (!slug) return say('Use letters or numbers in the name.');
+    const id = `${prefix}-${slug}`;
+    const ref = db.collection('products').doc(id);
+    try {
+      await db.runTransaction(async (tx) => {
+        if ((await tx.get(ref)).exists) throw new Error(id + ' already exists');
+        tx.set(ref, {
+          active: f.active.checked, category, desc: f.desc.value.trim(), name,
+          order: Number(f.order.value), price: Number(f.price.value),
+          tag: f.tag.value.trim() || category, delivery: f.delivery.value
+        });
+      });
+      e.target.reset();
+      await open('products');
+      say('Added ' + id);
+    } catch (err) {
+      say('Not added: ' + err.message);
+    }
+  };
+})();
+</script>
+</body>
+</html>
