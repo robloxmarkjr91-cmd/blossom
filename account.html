@@ -44,9 +44,9 @@
 
 <section class="page-section">
   <div class="wrap" style="display:grid;gap:14px">
+    <div class="panel-card"><h3>Ranks</h3><p class="muted">Buy with your points.</p><div class="ranks" id="ranks"></div></div>
     <div class="panel-card"><h3>Pending tasks</h3><ul class="odds-list" id="pending"></ul><p><a href="tasks.html">Claim on the Tasks page</a></p></div>
     <div class="panel-card"><h3>Games</h3><ul class="odds-list" id="gameList"></ul><p><a href="games.html">Open Games</a></p></div>
-    <div class="panel-card"><h3>Rank shop</h3><p class="muted">Buy ranks with your points. The same purchases appear in your inventory.</p><div id="rankList" class="rank-scroll"></div><a class="btn btn-ghost" href="store.html?view=ranks">Open rank shop</a></div>
     <div class="panel-card"><h3>Purchases</h3><ul class="odds-list" id="items"></ul></div>
     <div class="panel-card">
       <h3>Settings</h3>
@@ -97,6 +97,65 @@
   let owned = [];
   const names = {};   // product id -> name
 
+  let ranks = [];
+  let armed = null;   // rank waiting for a second tap
+
+  function renderRanks() {
+    const s = Blossom.state;
+    const html = ranks.map((r) => {
+      const mine = orders.filter((o) => o.itemId === r.id);
+      const status = owned.includes(r.id) || mine.some((o) => o.status === 'delivered') ? 'Owned'
+        : mine.some((o) => o.status === 'pending') ? 'Pending' : '';
+      const label = !s.discordId ? 'Log in to buy' : armed === r.id ? `Confirm ${Number(r.price)} pts` : 'Buy';
+      return `<article><h4>${esc(r.name)}</h4><strong>${Number(r.price)} pts</strong><p>${esc(r.desc || '')}</p>${status
+        ? `<span class="owned">${status}</span>`
+        : `<button type="button" class="btn btn-primary btn-sm" data-id="${esc(r.id)}" ${s.discordId ? '' : 'disabled'}>${label}</button>`}</article>`;
+    }).join('') || '<p class="muted">No ranks yet.</p>';
+    if ($('ranks').dataset.html !== html) $('ranks').innerHTML = $('ranks').dataset.html = html;
+  }
+
+  // Same records as the store's buy, so both pages stay in step
+  async function buyRank(r) {
+    const s = Blossom.state;
+    const instant = r.delivery === 'instant';
+    if (!instant && !s.minecraftName) return Blossom.toast('Save your Minecraft username below first.');
+    const userRef = db.collection('users').doc(s.discordId);
+    try {
+      await db.runTransaction(async (tx) => {
+        const d = (await tx.get(userRef)).data() || {};
+        const points = Number(d.points) || 0;
+        const price = Number(r.price) || 0;
+        if (points < price) throw new Error('POOR');
+        tx.set(userRef, instant ? { points: points - price, owned: FieldValue.arrayUnion(r.id) } : { points: points - price }, { merge: true });
+        if (!instant) tx.set(db.collection('orders').doc(), {
+          discordId: s.discordId, itemId: r.id, itemName: r.name, category: 'Ranks', price,
+          minecraftName: s.minecraftName, status: 'pending', createdAt: FieldValue.serverTimestamp()
+        });
+      });
+      Blossom.toast(`${r.name} purchased.`);
+    } catch (err) {
+      Blossom.toast(err.message === 'POOR' ? 'Not enough points.' : 'Purchase failed. Please try again.');
+    }
+  }
+
+  $('ranks').addEventListener('click', (e) => {
+    const id = e.target.dataset.id;
+    if (!id) return;
+    if (armed !== id) { armed = id; return renderRanks(); }
+    armed = null;
+    e.target.disabled = true;
+    buyRank(ranks.find((r) => r.id === id));
+  });
+
+  function loadRanks() {
+    db.collection('products').where('active', '==', true).get().then((snap) => {
+      ranks = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((d) => d.category === 'Ranks')
+        .sort((a, b) => a.order - b.order);
+      renderRanks();
+    }).catch(() => {});
+  }
+  auth.onAuthStateChanged((u) => { if (u) loadRanks(); else auth.signInAnonymously().catch(() => {}); });
+
   function renderItems() {
     const done = orders.filter((o) => o.status === 'delivered').map((o) => o.itemId);
     const rows = orders.filter((o) => o.status === 'pending')
@@ -115,7 +174,6 @@
     orders = [];
     owned = [];
     watchedId = id;
-    $('rankList').textContent = id ? 'Loading ranks...' : 'Log in to browse ranks.';
     if (!id) return;
     const fail = () => Blossom.toast('Could not load your purchases.');
     stops = [
@@ -130,15 +188,6 @@
     ];
     db.collection('products').where('active', '==', true).get().then((snap) => {
       snap.docs.forEach((d) => { names[d.id] = d.data().name || d.id; });
-      const ranks = snap.docs.filter(d => d.data().category === 'Ranks').sort((a,b) => (a.data().order || 0) - (b.data().order || 0));
-      const list = $('rankList'); list.replaceChildren();
-      ranks.forEach(d => {
-        const data = d.data(), a = document.createElement('a');
-        a.className = 'rank-entry'; a.href = 'store.html?view=ranks&item=' + encodeURIComponent(d.id);
-        a.textContent = (data.name || d.id) + ' · ' + (Number(data.price) || 0) + ' pts';
-        list.append(a);
-      });
-      if (!ranks.length) list.textContent = 'No ranks available yet.';
       renderItems();
     }).catch(() => {});
   }
@@ -166,6 +215,7 @@
     const on = Boolean(s.discordId);
     watchItems(s.discordId);
     renderItems();
+    renderRanks();
     $('mcBox').hidden = $('logoutBtn').hidden = !on;
     if (document.activeElement !== $('mcInput') && $('mcInput').dataset.saved !== s.minecraftName) {
       $('mcInput').value = $('mcInput').dataset.saved = s.minecraftName;
@@ -201,5 +251,6 @@
   setInterval(render, 1000);
 })();
 </script>
-<script src="menu.js"></script></body>
+<script src="ui.js"></script>
+</body>
 </html>

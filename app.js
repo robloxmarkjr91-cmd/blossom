@@ -4,7 +4,7 @@
 const DISCORD_URL = 'https://discord.gg/YOUR-INVITE';
 const KEY_LIFETIME_MS = 10 * 60 * 1000;     // link keys expire after 10 minutes
 const SESSION_KEY = 'blossom-discord-id';   // remembers the logged-in Discord ID in this browser
-const CATEGORY_ORDER = ['Kits', 'Others'];
+const CATEGORY_ORDER = ['Ranks', 'Roles', 'Kits', 'Loot', 'Others'];
 
 // Mini games: each play gives a random number of points in this range
 const MINI_GAME_MIN = 1;
@@ -18,9 +18,13 @@ let orders = [];                                                              //
 let unsubscribeUser = null;
 let unsubscribeOrders = null;
 let CATALOG = {};            // { category: [items] } loaded from Firestore 'products'
-const rankMode = new URLSearchParams(location.search).get('view') === 'ranks';
 let currentTab = 'All';
 let searchQuery = '';        // text typed in the search bar
+
+const HIDDEN = ['Ranks', 'Roles', 'Loot'];   // not sold on the store page (ranks are on Account)
+const shopItems = () => allItems().filter(i => !HIDDEN.includes(i.category));
+let pick = null;             // option chosen in the popup
+document.head.append(Object.assign(document.createElement('script'), { src: 'ui.js' }));
 
 // ---------- Helpers ----------
 const $ = (id) => document.getElementById(id);
@@ -104,15 +108,16 @@ async function loadCatalog() {
     snap.docs.forEach((doc) => {
       const d = doc.data();
       if (d.type === 'game') return;  // mini games live on games.html
-      const rawCategory = String(d.category || '').trim();
-      const category = rawCategory === 'Kits' ? 'Kits' : 'Others';
+      const category = String(d.category || '').trim() || 'Others';
       (grouped[category] = grouped[category] || []).push({
-        id: doc.id, originalCategory, image: d.image || '', options: Array.isArray(d.options) ? d.options : [], control: d.control || 'none', image: d.image || '', options: Array.isArray(d.options) ? d.options : [], control: d.control || 'none', originalCategory: rawCategory,
+        id: doc.id,
         name: d.name || doc.id,
         category,
         tag: d.tag || category,
         price: Number(d.price) || 0,
         desc: d.desc || '',
+        image: d.image || '',
+        option: d.option || null,   // { type: 'slider' | 'choices', ... }
         order: Number(d.order) || 0,
         // type: 'game' for mini games, otherwise a purchasable item
         type: d.type === 'game' ? 'game' : 'item',
@@ -130,11 +135,6 @@ async function loadCatalog() {
     });
     CATALOG = next;
     renderAll();
-    const requested = new URLSearchParams(location.search).get('item');
-    if (rankMode && requested && !window.rankOpened) {
-      const item = allItems().find(i => i.id === requested && i.originalCategory === 'Ranks');
-      if (item) { window.rankOpened = true; openDetail(item); }
-    }
   } catch (err) {
     console.error(err);
     showToast('Could not load the store items. Check the Firestore rules.');
@@ -273,8 +273,8 @@ els.mcSave.addEventListener('click', async () => {
 // Instant items: deduct points and add the item to the player's owned list right away.
 async function buy(item) {
   if (!discordId) return openLogin();
-  if (deliveredIds().includes(item.id)) return showToast('You already own this item.');
-  if (pendingIds().includes(item.id)) return showToast('This item is already pending delivery.');
+  if (!item.option && deliveredIds().includes(item.id)) return showToast('You already own this item.');
+  if (!item.option && pendingIds().includes(item.id)) return showToast('This item is already pending delivery.');
   if (item.delivery === 'minecraft' && !state.minecraftName) {
     showToast('Enter your Minecraft username first.');
     els.mcInput.focus();
@@ -370,39 +370,44 @@ function openDetail(item) {
   detail.price.textContent = item.type === 'game' ? `${MINI_GAME_MIN}-${MINI_GAME_MAX} pts` : `${item.price} pts`;
   detail.desc.textContent = item.desc || 'No description yet.';
   detail.action.textContent = item.type === 'game' ? (discordId ? 'Play' : 'Log in') : (discordId ? 'Buy' : 'Log in');
-  const extra = document.getElementById('detailExtra');
-  if (extra) {
-    extra.replaceChildren();
-    const img = document.createElement('img');
-    if (item.image && /^(https?:|data:image\/)/i.test(item.image)) { img.src = item.image; img.alt = ''; img.className = 'product-image'; extra.append(img); }
-    if (item.control === 'slider' && item.options.length) {
-      const label = document.createElement('label'); label.textContent = 'Preview option';
-      const range = document.createElement('input'); range.type = 'range'; range.min = 0; range.max = item.options.length - 1; range.value = 0;
-      const value = document.createElement('span'); value.textContent = item.options[0];
-      range.oninput = () => value.textContent = item.options[Number(range.value)];
-      label.append(range, value); extra.append(label);
-    } else if (item.control === 'buttons' && item.options.length) {
-      const label = document.createElement('p'); label.textContent = 'Preview options'; extra.append(label);
-      item.options.forEach(option => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-ghost'; b.textContent = option; b.onclick = () => { extra.querySelectorAll('button').forEach(x => x.classList.remove('selected')); b.classList.add('selected'); }; extra.append(b); });
-    }
-  }
-  const extra = document.getElementById('detailExtra');
-  if (extra) {
-    extra.replaceChildren();
-    if (item.image && /^(https?:|data:image\/)/i.test(item.image)) {
-      const img = document.createElement('img'); img.src = item.image; img.alt = ''; img.className = 'product-image'; extra.append(img);
-    }
-    if (item.control === 'slider' && item.options.length) {
-      const label = document.createElement('label'); label.textContent = 'Preview option';
-      const range = document.createElement('input'); range.type = 'range'; range.min = 0; range.max = item.options.length - 1; range.value = 0;
-      const value = document.createElement('span'); value.textContent = item.options[0];
-      range.oninput = () => value.textContent = item.options[Number(range.value)];
-      label.append(range, value); extra.append(label);
-    } else if (item.control === 'buttons' && item.options.length) {
-      item.options.forEach(option => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-ghost'; b.textContent = option; b.onclick = () => { extra.querySelectorAll('button').forEach(x => x.classList.remove('selected')); b.classList.add('selected'); }; extra.append(b); });
-    }
-  }
+  renderOptions(item);
   detail.modal.hidden = false;
+}
+
+function renderOptions(item) {
+  let box = $('detailExtra');
+  if (!box) {
+    box = Object.assign(document.createElement('div'), { id: 'detailExtra' });
+    detail.desc.after(box);
+    detail.modal.firstElementChild.classList.add('premium');
+  }
+  box.innerHTML = item.image ? `<img src="${esc(item.image)}" alt="">` : '';
+  pick = null;
+  const o = item.option;
+  const choose = (label, price) => {
+    pick = { label, price };
+    detail.price.textContent = `${price} pts`;
+  };
+  if (o && o.type === 'slider') {
+    box.insertAdjacentHTML('beforeend', `<label>${esc(o.label)}: <b></b><input type="range" min="${Number(o.min)}" max="${Number(o.max)}" step="${Number(o.step)}"></label>`);
+    const range = box.querySelector('input');
+    range.value = o.min;
+    range.oninput = () => {
+      box.querySelector('b').textContent = range.value;
+      choose(`${o.label}: ${range.value}`, item.price * Number(range.value));
+    };
+    range.oninput();
+  } else if (o && o.type === 'choices') {
+    const row = box.appendChild(Object.assign(document.createElement('div'), { className: 'chips' }));
+    o.choices.forEach((c) => {
+      const b = row.appendChild(Object.assign(document.createElement('button'), { type: 'button', textContent: c.label }));
+      b.onclick = () => {
+        row.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+        choose(c.label, Number(c.price));
+      };
+    });
+    if (row.firstChild) row.firstChild.click();
+  }
 }
 
 function closeDetail() {
@@ -424,24 +429,23 @@ function renderAccount() {
   els.points.textContent = state.points;
   els.balanceBox.hidden = !loggedIn;
   els.loginBtn.hidden = loggedIn;
-  els.heroLogin.hidden = loggedIn;
   els.logoutBtn.hidden = !loggedIn;
   els.mcBox.hidden = !loggedIn;
   if (document.activeElement !== els.mcInput) els.mcInput.value = state.minecraftName || '';
 }
 
 function categoryList() {
-  return CATEGORY_ORDER.concat(Object.keys(CATALOG).filter(c => !CATEGORY_ORDER.includes(c)));
+  return CATEGORY_ORDER.concat(Object.keys(CATALOG).filter(c => !CATEGORY_ORDER.includes(c)))
+    .filter(c => !HIDDEN.includes(c));
 }
 
 function renderTabs() {
-  const categories = rankMode ? ['All'] : ['All'].concat(categoryList());
+  const categories = ['All'].concat(categoryList());
   if (!categories.includes(currentTab)) currentTab = categories[0];
 
   els.tabs.innerHTML = '';
   categories.forEach((cat) => {
-    const visible = i => !['Ranks','Roles','Loot'].includes(i.originalCategory);
-    const count = (cat === 'All' ? allItems() : (CATALOG[cat] || [])).filter(visible).length;
+    const count = cat === 'All' ? shopItems().length : (CATALOG[cat] || []).length;
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'tab' + (cat === currentTab ? ' active' : '');
@@ -452,8 +456,7 @@ function renderTabs() {
 }
 
 function renderGrid() {
-  const visible = i => !['Ranks','Roles','Loot'].includes(i.originalCategory);
-  const tabItems = (currentTab === 'All' ? allItems() : (CATALOG[currentTab] || [])).filter(visible);
+  const tabItems = currentTab === 'All' ? shopItems() : (CATALOG[currentTab] || []);
   const list = searchQuery
     ? tabItems.filter(i => [i.name, i.desc, i.tag, i.category].some(v => String(v).toLowerCase().includes(searchQuery)))
     : tabItems;
@@ -469,7 +472,7 @@ function renderGrid() {
 
   list.forEach((item) => {
     const card = document.createElement('article');
-    card.className = 'card product-card';
+    card.className = 'card';
 
     let priceHtml;
     let action;
@@ -479,9 +482,9 @@ function renderGrid() {
       action = `<button class="btn btn-primary btn-sm" type="button">${discordId ? 'Play' : 'Log in'}</button>`;
     } else {
       priceHtml = `<div class="price">${item.price}<small> pts</small></div>`;
-      if (delivered.includes(item.id)) {
+      if (!item.option && delivered.includes(item.id)) {
         action = '<span class="owned">Owned</span>';
-      } else if (pending.includes(item.id)) {
+      } else if (!item.option && pending.includes(item.id)) {
         action = '<span class="pending-tag">Pending</span>';
       } else {
         action = `<button class="btn btn-primary btn-sm" type="button">${discordId ? 'Buy' : 'Log in'}</button>`;
@@ -489,7 +492,7 @@ function renderGrid() {
     }
 
     card.innerHTML = `
-      <div class="card-thumb"><span>${esc(item.tag)}</span></div>
+      <div class="card-thumb" ${item.image ? `style="background-image:url('${esc(item.image)}')"` : ''}><span>${esc(item.tag)}</span></div>
       <div class="card-body">
         <h3>${esc(item.name)}</h3>
         <p>${esc(item.desc)}</p>
@@ -499,9 +502,6 @@ function renderGrid() {
         </div>
       </div>`;
 
-    if (item.image && /^(https?:|data:image\/)/i.test(item.image)) {
-      const img = document.createElement('img'); img.src = item.image; img.alt = ''; img.className = 'thumb-image'; card.querySelector('.card-thumb').prepend(img);
-    }
     // Clicking the card (not its button) shows the full description
     card.addEventListener('click', (e) => {
       if (e.target.closest('button')) return;
@@ -511,9 +511,7 @@ function renderGrid() {
     const btn = card.querySelector('button');
     if (btn) {
       btn.addEventListener('click', () => {
-        if (!discordId) return openLogin();
-        if (item.type === 'game') return playGame();
-        buy(item);
+        openDetail(item);
       });
     }
     els.grid.appendChild(card);
@@ -547,7 +545,7 @@ function renderInventory() {
 }
 
 function renderStats() {
-  els.statItems.textContent = allItems().length;
+  els.statItems.textContent = shopItems().length;
   els.statCats.textContent = categoryList().filter(c => (CATALOG[c] || []).length > 0).length;
   els.statOwned.textContent = deliveredIds().length;
 }
@@ -565,7 +563,9 @@ detail.close.addEventListener('click', closeDetail);
 detail.modal.addEventListener('click', (e) => { if (e.target === detail.modal) closeDetail(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !detail.modal.hidden) closeDetail(); });
 detail.action.addEventListener('click', () => {
-  const item = detailItem;
+  const item = detailItem && (pick
+    ? { ...detailItem, name: `${detailItem.name} (${pick.label})`, price: pick.price, delivery: 'minecraft' }
+    : detailItem);
   closeDetail();
   if (!item) return;
   if (!discordId) return openLogin();
