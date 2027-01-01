@@ -142,7 +142,7 @@
       if (result.ok) {
         Blossom.toast(`+${task.points} points from ${task.title}.`);
       } else if (result.reason === 'NEEDS_MC') {
-        Blossom.toast('Save your Minecraft name on the store page first.');
+        Blossom.toast('Save your Minecraft name on the Account page first.');
       } else if (result.reason === 'DONE') {
         Blossom.toast('Already claimed.');
       } else {

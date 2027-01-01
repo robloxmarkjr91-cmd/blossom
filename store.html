@@ -158,77 +158,15 @@
   </div>
 </section>
 
-<section class="hero hero-center" id="top">
-  <div class="wrap">
-    <span class="eyebrow">Points from Discord giveaways</span>
-    <h1>Spend your points on <span class="grad">ranks, roles, kits and loot</span></h1>
-    <p class="lead">Win points in our Discord giveaways, log in with your key, and unlock items for your account.</p>
-    <!-- Kept in the page for app.js; hidden because the top bar already has Log in -->
-    <button class="btn btn-primary btn-lg" id="heroLogin" type="button" hidden>Log in with key</button>
-    <div class="stats">
-      <div><strong id="statItems">0</strong><span>Items</span></div>
-      <div><strong id="statCats">0</strong><span>Categories</span></div>
-      <div><strong id="statOwned">0</strong><span>Owned by you</span></div>
-    </div>
-
-    <div class="cat-tiles">
-      <a class="cat-tile" href="#shop"><b>Ranks</b><span>Name colors and perks</span></a>
-      <a class="cat-tile" href="#shop"><b>Roles</b><span>Tags and access</span></a>
-      <a class="cat-tile" href="#shop"><b>Kits</b><span>Gear to get started</span></a>
-      <a class="cat-tile" href="#shop"><b>Loot</b><span>Random crates</span></a>
-      <a class="cat-tile" href="#shop"><b>Others</b><span>Everything else</span></a>
-    </div>
-  </div>
-</section>
-
 </div>
 
-<section class="wrap account-strip" id="inventorySection">
-  <div class="inventory">
-    <div class="mc-box" id="mcBox" hidden>
-      <label for="mcInput">Minecraft username</label>
-      <div class="mc-row">
-        <input id="mcInput" type="text" maxlength="16" placeholder="Your Minecraft name" autocomplete="off">
-        <button class="btn btn-ghost btn-sm" id="mcSave" type="button">Save</button>
-      </div>
-      <p class="muted mc-hint">Items are delivered to this name. Save it before you buy.</p>
-    </div>
-  </div>
-  <div class="inventory">
-    <h2>Your inventory</h2>
-    <ul class="inv-list" id="inventory"></ul>
-    <p class="empty" id="emptyInv"></p>
-  </div>
-</section>
-
-<footer class="site-footer">
-  <div class="wrap footer-grid">
-    <div>
-      <h4>Blossom Store</h4>
-      <p class="muted">A points-based shop for ranks, roles, kits and loot. Points come from Discord giveaways.</p>
-    </div>
-    <div>
-      <h4>Shop</h4>
-      <ul>
-        <li><a href="#shop">Ranks</a></li>
-        <li><a href="#shop">Roles</a></li>
-        <li><a href="#shop">Kits</a></li>
-        <li><a href="#shop">Loot</a></li>
-        <li><a href="games.html">Games</a></li>
-        <li><a href="tasks.html">Tasks</a></li>
-      </ul>
-    </div>
-    <div>
-      <h4>Help</h4>
-      <ul>
-        <li><a href="how.html">How it works</a></li>
-        <li><a href="faq.html">FAQ</a></li>
-        <li><a class="discord-nav" target="_blank" rel="noopener">Discord</a></li>
-      </ul>
-    </div>
-  </div>
-  <div class="copy">© Blossom Store. All rights reserved.</div>
-</footer>
+<!-- Not shown. app.js still needs these elements to run. -->
+<div hidden>
+  <button id="heroLogin" type="button"></button>
+  <span id="statItems"></span><span id="statCats"></span><span id="statOwned"></span>
+  <div id="mcBox"><input id="mcInput" type="text"><button id="mcSave" type="button"></button></div>
+  <ul id="inventory"></ul><p id="emptyInv"></p>
+</div>
 
 <!-- Login popup -->
 <div class="modal" id="loginModal" hidden role="dialog" aria-modal="true" aria-labelledby="loginTitle">

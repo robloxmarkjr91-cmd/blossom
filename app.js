@@ -269,8 +269,7 @@ async function buy(item) {
   if (deliveredIds().includes(item.id)) return showToast('You already own this item.');
   if (pendingIds().includes(item.id)) return showToast('This item is already pending delivery.');
   if (item.delivery === 'minecraft' && !state.minecraftName) {
-    showToast('Enter your Minecraft username first.');
-    els.mcInput.focus();
+    showToast('Save your Minecraft username on the Account page first.');
     return;
   }
   if (state.points < item.price) {
