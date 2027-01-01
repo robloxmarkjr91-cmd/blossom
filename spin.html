@@ -14,9 +14,9 @@
 
 <header class="topbar">
   <div class="wrap nav-inner">
-    <a class="brand" href="index.html"><span class="brand-mark">B</span>Blossom Store</a>
+    <a class="brand" href="store.html"><span class="brand-mark">B</span>Blossom Store</a>
     <nav class="nav-links">
-      <a href="index.html">Store</a>
+      <a href="store.html">Store</a>
       <a href="games.html" class="active-link">Games</a>
       <a href="tasks.html">Tasks</a>
       <a href="how.html">How it works</a>
@@ -24,7 +24,7 @@
     </nav>
     <div class="nav-actions">
       <div class="balance" id="balanceBox" hidden>Points <strong id="points">0</strong></div>
-      <a class="btn btn-primary" id="loginLink" href="index.html">Log in</a>
+      <a class="btn btn-primary" id="loginLink" href="store.html">Log in</a>
     </div>
   </div>
 </header>
@@ -33,11 +33,11 @@
   <div class="wrap">
     <span class="eyebrow">Arcade</span>
     <h1>Spin the wheel</h1>
-    <p class="lead">One spin a minute. Land on the jackpot for 50 points.</p>
+    <p class="lead">One spin a minute. Land on the jackpot for 100 points.</p>
     <div class="stats">
       <div><strong id="heroPoints">0</strong><span>Your points</span></div>
       <div><strong id="cooldownStat">Ready</strong><span>Next spin</span></div>
-      <div><strong>50</strong><span>Top prize</span></div>
+      <div><strong>100</strong><span>Top prize</span></div>
     </div>
   </div>
 </section>
@@ -95,12 +95,12 @@
 
   // Each segment: points, weight (chance), and a color. Weights match games.js.
   const SEGMENTS = [
-    { points: 0,  weight: 30, color: '#1d2028' },
-    { points: 5,  weight: 25, color: '#ff5c93' },
-    { points: 10, weight: 20, color: '#15171d' },
-    { points: 15, weight: 15, color: '#ff8fb8' },
-    { points: 20, weight: 8,  color: '#1d2028' },
-    { points: 50, weight: 2,  color: '#ffd166' }
+    { points: 10,  weight: 30, color: '#1d2028' },
+    { points: 20,  weight: 25, color: '#ff5c93' },
+    { points: 30,  weight: 20, color: '#15171d' },
+    { points: 50,  weight: 13, color: '#ff8fb8' },
+    { points: 75,  weight: 8,  color: '#1d2028' },
+    { points: 100, weight: 4,  color: '#ffd166' }
   ].map((s, i) => ({ ...s, index: i }));
 
   const SEG_ANGLE = 360 / SEGMENTS.length;

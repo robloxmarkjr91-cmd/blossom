@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#08090a">
+<title>Blossom Store | Ranks, Roles, Kits, Loot & Others</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<style>
+  /* Compact hero: centered text, stats and category links */
+  .hero-center { text-align: center; padding: 48px 0 32px; }
+  .hero-center h1 { margin-left: auto; margin-right: auto; }
+  .hero-center .lead { margin-left: auto; margin-right: auto; }
+  .hero-center .stats { max-width: 640px; margin-left: auto; margin-right: auto; margin-top: 32px; }
+
+  .cat-tiles {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px;
+    margin-top: 28px;
+  }
+  .cat-tile {
+    display: block; text-align: center; padding: 16px 12px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .03);
+    transition: border-color .2s ease, background .2s ease;
+  }
+  .cat-tile:hover { background: var(--surface-2); border-color: var(--border-strong); }
+  .cat-tile b { display: block; font-size: .95rem; font-weight: 600; margin-bottom: 2px; }
+  .cat-tile span { color: var(--muted); font-size: .78rem; }
+
+  /* One banner behind both the hero and the store */
+  .banner {
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+  /* The Blossom SMP image as its own banner: whole, unstretched, unzoomed */
+  .banner-img {
+    display: block; width: 100%; max-width: 640px; height: auto;
+    margin: 28px auto 0; border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, .45);
+  }
+  @media (max-width: 600px) {
+    .banner-img { margin-top: 16px; border-radius: 14px; }
+  }
+  .banner .hero { background: none; border-bottom: 0; }
+  .banner .shop-section { background: none; }
+
+  /* Store head with search bar */
+  #shop { padding-top: 40px; }
+  .shop-head { flex-wrap: wrap; }
+  .search-box { position: relative; width: min(340px, 100%); }
+  .search-box input {
+    width: 100%; background: var(--bg-elev); border: 1px solid var(--border-strong); color: var(--text);
+    border-radius: var(--radius-sm); padding: 8px 12px 8px 34px; font-size: .88rem;
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  .search-box input::placeholder { color: var(--faint); }
+  .search-box input:focus { outline: none; border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .search-box::before {
+    content: ""; position: absolute; left: 12px; top: 50%; width: 10px; height: 10px;
+    transform: translateY(-60%); border: 1.5px solid var(--faint); border-radius: 50%;
+    pointer-events: none;
+  }
+
+  .account-strip {
+    display: grid; grid-template-columns: 1fr 1.6fr; gap: 20px; align-items: start;
+    margin-bottom: 8px;
+  }
+  .account-strip .inventory { margin: 0; }
+  .account-strip .mc-box { margin-bottom: 0; }
+  .account-strip .mc-box + h2 { margin-top: 18px; }
+
+  .how-line {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0;
+    border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+  }
+  .how-line > div { padding: 20px 18px; background: var(--surface); border-right: 1px solid var(--border); }
+  .how-line > div:last-child { border-right: 0; }
+  .how-line .num { color: var(--faint); font-weight: 600; font-size: .75rem; font-variant-numeric: tabular-nums; }
+  .how-line h3 { margin: 8px 0 4px; font-size: .95rem; font-weight: 600; }
+  .how-line p { color: var(--muted); font-size: .85rem; }
+
+  @media (max-width: 960px) {
+    .cat-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .account-strip { grid-template-columns: 1fr; }
+    .how-line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .how-line > div:nth-child(2) { border-right: 0; }
+    .how-line > div:nth-child(-n+2) { border-bottom: 1px solid var(--border); }
+  }
+  @media (max-width: 600px) {
+    .hero-center { padding: 32px 0 24px; }
+    .cat-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .cat-tile { padding: 14px 10px; }
+    .search-box { width: 100%; }
+    .how-line { grid-template-columns: 1fr; }
+    .how-line > div { border-right: 0; border-bottom: 1px solid var(--border); }
+    .how-line > div:last-child { border-bottom: 0; }
+  }
+  /* Product detail popup: shows the full description */
+  .grid .card { cursor: pointer; }
+  .detail-card { max-width: 480px; max-height: 86vh; overflow-y: auto; }
+  .detail-tag {
+    display: inline-block; font-size: .66rem; font-weight: 600; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--muted);
+    border: 1px solid var(--border-strong); border-radius: 999px; padding: 3px 10px; margin-bottom: 12px;
+  }
+  .detail-card h2 { font-size: 1.3rem; margin-bottom: 6px; }
+  .detail-price { font-size: 1.15rem; font-weight: 650; color: var(--text); margin-bottom: 14px; font-variant-numeric: tabular-nums; }
+  .detail-desc {
+    color: var(--muted); font-size: .9rem; line-height: 1.6;
+    white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 18px;
+  }
+  .detail-action { width: 100%; }
+</style>
+</head>
+<body>
+
+
+<header class="topbar">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top"><span class="brand-mark">B</span>Blossom Store</a>
+    <nav class="nav-links">
+      <a href="store.html" class="active-link">Store</a>
+      <a href="games.html">Games</a>
+      <a href="tasks.html">Tasks</a>
+      <a href="how.html">How it works</a>
+      <a href="faq.html">FAQ</a>
+      <a class="discord-nav" target="_blank" rel="noopener">Discord</a>
+    </nav>
+    <div class="nav-actions">
+      <div class="balance" id="balanceBox" hidden>Points <strong id="points">0</strong></div>
+      <button class="btn btn-primary" id="loginBtn" type="button">Log in</button>
+      <button class="btn btn-ghost" id="logoutBtn" type="button" hidden>Log out</button>
+    </div>
+  </div>
+</header>
+
+<div class="banner">
+<section class="section shop-section" id="shop">
+  <div class="wrap">
+    <div class="shop-head">
+      <div>
+        <h2>Store</h2>
+        <p class="muted" id="catCount"></p>
+      </div>
+      <label class="search-box">
+        <span class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Search items</span>
+        <input id="searchInput" type="search" placeholder="Search items..." autocomplete="off">
+      </label>
+    </div>
+    <div class="tabs" id="tabs"></div>
+    <div class="grid" id="grid"></div>
+    <p class="empty" id="emptyShop" hidden></p>
+  </div>
+</section>
+
+<section class="hero hero-center" id="top">
+  <div class="wrap">
+    <span class="eyebrow">Points from Discord giveaways</span>
+    <h1>Spend your points on <span class="grad">ranks, roles, kits and loot</span></h1>
+    <p class="lead">Win points in our Discord giveaways, log in with your key, and unlock items for your account.</p>
+    <!-- Kept in the page for app.js; hidden because the top bar already has Log in -->
+    <button class="btn btn-primary btn-lg" id="heroLogin" type="button" hidden>Log in with key</button>
+    <div class="stats">
+      <div><strong id="statItems">0</strong><span>Items</span></div>
+      <div><strong id="statCats">0</strong><span>Categories</span></div>
+      <div><strong id="statOwned">0</strong><span>Owned by you</span></div>
+    </div>
+
+    <div class="cat-tiles">
+      <a class="cat-tile" href="#shop"><b>Ranks</b><span>Name colors and perks</span></a>
+      <a class="cat-tile" href="#shop"><b>Roles</b><span>Tags and access</span></a>
+      <a class="cat-tile" href="#shop"><b>Kits</b><span>Gear to get started</span></a>
+      <a class="cat-tile" href="#shop"><b>Loot</b><span>Random crates</span></a>
+      <a class="cat-tile" href="#shop"><b>Others</b><span>Everything else</span></a>
+    </div>
+  </div>
+</section>
+
+</div>
+
+<section class="wrap account-strip" id="inventorySection">
+  <div class="inventory">
+    <div class="mc-box" id="mcBox" hidden>
+      <label for="mcInput">Minecraft username</label>
+      <div class="mc-row">
+        <input id="mcInput" type="text" maxlength="16" placeholder="Your Minecraft name" autocomplete="off">
+        <button class="btn btn-ghost btn-sm" id="mcSave" type="button">Save</button>
+      </div>
+      <p class="muted mc-hint">Items are delivered to this name. Save it before you buy.</p>
+    </div>
+  </div>
+  <div class="inventory">
+    <h2>Your inventory</h2>
+    <ul class="inv-list" id="inventory"></ul>
+    <p class="empty" id="emptyInv"></p>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div>
+      <h4>Blossom Store</h4>
+      <p class="muted">A points-based shop for ranks, roles, kits and loot. Points come from Discord giveaways.</p>
+    </div>
+    <div>
+      <h4>Shop</h4>
+      <ul>
+        <li><a href="#shop">Ranks</a></li>
+        <li><a href="#shop">Roles</a></li>
+        <li><a href="#shop">Kits</a></li>
+        <li><a href="#shop">Loot</a></li>
+        <li><a href="games.html">Games</a></li>
+        <li><a href="tasks.html">Tasks</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Help</h4>
+      <ul>
+        <li><a href="how.html">How it works</a></li>
+        <li><a href="faq.html">FAQ</a></li>
+        <li><a class="discord-nav" target="_blank" rel="noopener">Discord</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="copy">© Blossom Store. All rights reserved.</div>
+</footer>
+
+<!-- Login popup -->
+<div class="modal" id="loginModal" hidden role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+  <div class="modal-card">
+    <button class="modal-close" id="closeModal" type="button" aria-label="Close">×</button>
+    <h2 id="loginTitle">Log in with Discord</h2>
+    <p class="muted">Each login uses a fresh key.</p>
+    <ol class="steps-list">
+      <li>In Discord, type <strong>/link</strong> to Kaira.</li>
+      <li>Copy the 8-character key she sends you.</li>
+      <li>Enter it below and press <strong>Log in</strong>.</li>
+    </ol>
+    <form class="login-form" id="loginForm" autocomplete="off">
+      <label for="keyInput">Your key</label>
+      <input id="keyInput" type="text" placeholder="K7P2QX9M" maxlength="8" required>
+      <button class="btn btn-primary" id="loginSubmit" type="submit">Log in</button>
+      <div class="msg" id="loginMsg" role="status" aria-live="polite"></div>
+    </form>
+    <a class="discord-link discord-nav" target="_blank" rel="noopener">Don't have a key? Join our Discord</a>
+  </div>
+</div>
+
+<!-- Product detail popup -->
+<div class="modal" id="detailModal" hidden role="dialog" aria-modal="true" aria-labelledby="detailName">
+  <div class="modal-card detail-card">
+    <button class="modal-close" id="detailClose" type="button" aria-label="Close">×</button>
+    <span class="detail-tag" id="detailTag"></span>
+    <h2 id="detailName"></h2>
+    <div class="detail-price" id="detailPrice"></div>
+    <p class="detail-desc" id="detailDesc"></p>
+    <button class="btn btn-primary btn-lg detail-action" id="detailAction" type="button">Buy</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<!-- Your Firebase config lives here -->
+<script src="firebase-init.js"></script>
+<!-- Store logic -->
+<script src="app.js"></script>
+</body>
+</html>
