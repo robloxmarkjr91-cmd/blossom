@@ -41,3 +41,22 @@
   };
   draw();
 })();
+
+// Short point numbers: 50120 shows as 50.12k. Only the display changes, not saved values.
+(() => {
+  const AREAS = '#points, #heroPoints, #afkTotal, #detailPrice, .price, #board li, #history b, #ranks strong, #ranks button';
+  const short = (n) => {
+    const [size, unit] = n >= 1e9 ? [1e9, 'b'] : n >= 1e6 ? [1e6, 'm'] : [1e3, 'k'];
+    return Math.floor(n / size * 100) / 100 + unit;   // rounds down, so a balance never looks bigger
+  };
+  const format = () => document.querySelectorAll(AREAS).forEach((el) => {
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const node = walk.currentNode;
+      const next = node.textContent.replace(/\b\d{4,}(?=\s*pts|\)|$)/g, (n) => short(Number(n)));
+      if (next !== node.textContent) node.textContent = next;
+    }
+  });
+  new MutationObserver(format).observe(document.body, { childList: true, subtree: true, characterData: true });
+  format();
+})();
