@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#08090a">
+<title>AFK Area | Blossom Store</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap nav-inner">
+    <a class="brand" href="store.html"><span class="brand-mark">B</span>Blossom Store</a>
+    <nav class="nav-links">
+      <a href="store.html">Store</a>
+      <a href="games.html" class="active-link">Games</a>
+      <a href="tasks.html">Tasks</a>
+      <a href="how.html">How it works</a>
+      <a href="faq.html">FAQ</a>
+      <a href="account.html">Account</a>
+    </nav>
+    <div class="nav-actions">
+      <div class="balance" id="balanceBox" hidden>Points <strong id="points">0</strong></div>
+      <a class="btn btn-primary" id="loginLink" href="store.html">Log in</a>
+    </div>
+  </div>
+</header>
+
+<section class="page-hero">
+  <div class="wrap">
+    <span class="eyebrow">Arcade</span>
+    <h1>AFK area</h1>
+    <p class="lead">Earn 2 points every minute while this page stays open.</p>
+  </div>
+</section>
+
+<section class="page-section">
+  <div class="wrap">
+    <p><a href="games.html">Back to games</a></p>
+    <div class="arcade-grid" id="games"></div>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <div class="copy">© Blossom Store. All rights reserved.</div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script src="firebase-init.js"></script>
+<script src="shared.js"></script>
+<script src="limits.js"></script>
+<script src="afk.js?v=3"></script>
+<script>
+  Blossom.subscribe(() => {
+    const s = Blossom.state;
+    document.getElementById('balanceBox').hidden = !s.discordId;
+    document.getElementById('loginLink').hidden = Boolean(s.discordId);
+    document.getElementById('points').textContent = s.points;
+  });
+</script>
+<script src="ui.js"></script>
+</body>
+</html>

@@ -1,6 +1,7 @@
-// AFK area: 0.5 points per second while the page stays open and visible
+// AFK area: 2 points per minute while the page stays open and visible
 (() => {
-  const RATE = 0.2;
+  const PER_MIN = 2;
+  const earned = (secs) => Math.floor(secs * PER_MIN / 60);
   const games = document.getElementById('games');
   games.insertAdjacentHTML('beforeend', `
     <article class="game-card coin">
@@ -8,7 +9,7 @@
         <div class="game-icon">AF</div>
         <div class="game-head"><h3>AFK Area</h3><p>Stay on this page to earn. Leaving claims your points.</p></div>
       </div>
-      <div class="game-chips"><span class="chip">${RATE} pts per second</span><span class="chip">Unlimited</span></div>
+      <div class="game-chips"><span class="chip">${PER_MIN} pts per minute</span><span class="chip">Unlimited</span></div>
       <div class="cooldown">
         <div class="cooldown-track"><span class="cooldown-fill" style="width:100%"></span></div>
         <div class="cooldown-text"><span>Time AFK</span><span id="afkTime">00:00:00</span></div>
@@ -28,7 +29,7 @@
 
   function tick() {
     const s = seconds();
-    $('afkTotal').textContent = Math.floor(s * RATE);
+    $('afkTotal').textContent = earned(s);
     $('afkTime').textContent = new Date(s * 1000).toISOString().slice(11, 19);
     save({ id: run.id, secs: s });
   }
@@ -41,7 +42,7 @@
         const d = (await tx.get(ref)).data() || {};
         if (!d.afkStart) return 0;
         const valid = Math.max(0, Math.min(secs, Math.floor((Date.now() - d.afkStart) / 1000)));
-        const won = Math.floor(valid * RATE);
+        const won = earned(valid);
         tx.set(ref, { afkStart: 0, points: (Number(d.points) || 0) + won }, { merge: true });
         return won;
       });
