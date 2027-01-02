@@ -872,3 +872,23 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; font-weight: 650; }
 .play-card { max-height: 90vh; overflow-y: auto; }
 .confetti { position: fixed; top: -12px; width: 8px; height: 12px; z-index: 999; pointer-events: none; animation: fall 1.8s ease-in forwards; }
 @keyframes fall { to { transform: translateY(105vh) rotate(720deg); } }
+
+/* ---------- AFK area ---------- */
+.afk { display: grid; gap: 10px; margin-top: 16px; }
+.afk-total { font-size: 3rem; line-height: 1; color: var(--accent-2); font-variant-numeric: tabular-nums; }
+.board { padding-left: 22px; display: grid; gap: 8px; }
+
+/* ---------- Product popup, matched to the site ---------- */
+#detailModal { backdrop-filter: blur(8px); }
+#detailModal .modal-card { position: relative; width: min(460px, 94vw); padding: 24px 24px 0; text-align: left; background: linear-gradient(180deg, var(--accent-soft), transparent 140px), var(--surface); border-radius: var(--radius-lg); }
+#detailModal .detail-tag { display: inline-block; padding: 4px 10px; font-size: .72rem; font-weight: 600; color: var(--accent-2); border: 1px solid var(--accent-line); border-radius: 99px; }
+#detailName { margin: 12px 0 6px; font-size: 1.4rem; letter-spacing: -.02em; }
+#detailDesc { color: var(--muted); line-height: 1.6; }
+#detailExtra label { display: grid; gap: 8px; padding: 14px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); }
+#detailModal .card-foot { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 16px -24px 0; padding: 16px 24px; background: var(--surface); border-top: 1px solid var(--border); }
+#detailPrice { font-size: 1.35rem; }
+#detailAction { flex: 1; max-width: 220px; min-height: 42px; justify-content: center; }
+@media (max-width: 600px) {
+  #detailModal { align-items: flex-end; padding: 0; }
+  #detailModal .modal-card { width: 100%; max-width: none; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+}
