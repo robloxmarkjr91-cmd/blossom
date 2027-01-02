@@ -1,6 +1,6 @@
 // AFK area: 0.5 points per second while the page stays open and visible
 (() => {
-  const RATE = 0.5;
+  const RATE = 0.2;
   const games = document.getElementById('games');
   games.insertAdjacentHTML('beforeend', `
     <article class="game-card coin">
