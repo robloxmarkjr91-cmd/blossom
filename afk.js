@@ -2,13 +2,23 @@
 (() => {
   const RATE = 0.5;
   const games = document.getElementById('games');
-  games.insertAdjacentHTML('afterend', `
-    <div class="panel-card afk"><h3>AFK area</h3>
-      <p class="muted">Earn ${RATE} points per second. Keep this page open. Leaving ends the run and claims it.</p>
-      <strong class="afk-total" id="afkTotal">0</strong><span class="muted" id="afkTime">00:00:00</span>
-      <button type="button" class="btn btn-primary" id="afkBtn">Start AFK</button>
-    </div>
-    <div class="panel-card afk"><h3>AFK scoreboard</h3><ol class="board" id="board"></ol></div>`);
+  games.insertAdjacentHTML('beforeend', `
+    <article class="game-card coin">
+      <div class="game-top">
+        <div class="game-icon">AF</div>
+        <div class="game-head"><h3>AFK Area</h3><p>Stay on this page to earn. Leaving claims your points.</p></div>
+      </div>
+      <div class="game-chips"><span class="chip">${RATE} pts per second</span><span class="chip">Unlimited</span></div>
+      <div class="cooldown">
+        <div class="cooldown-track"><span class="cooldown-fill" style="width:100%"></span></div>
+        <div class="cooldown-text"><span>Time AFK</span><span id="afkTime">00:00:00</span></div>
+      </div>
+      <div class="game-foot">
+        <div class="reward">Earned <b id="afkTotal">0</b></div>
+        <button class="btn btn-primary btn-sm" id="afkBtn" type="button">Start</button>
+      </div>
+    </article>`);
+  games.insertAdjacentHTML('afterend', `<div class="panel-card history"><h3>AFK scoreboard</h3><ol class="board" id="board"></ol></div>`);
   const $ = (id) => document.getElementById(id);
   let run = null, timer = null, lock = null, busy = false;
 
@@ -58,7 +68,7 @@
     const done = { id: run.id, secs: seconds() };
     run = null;
     lock?.release().catch(() => {});
-    $('afkBtn').textContent = 'Start AFK';
+    $('afkBtn').textContent = 'Start';
     claim(done);
   }
 
