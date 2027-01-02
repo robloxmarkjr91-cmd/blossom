@@ -11,3 +11,33 @@
   document.addEventListener('click', (e) => { if (!bar.contains(e.target)) set(false); });
   bar.append(b);
 })();
+
+// Confetti and recent wins (the history is kept on this device only)
+(() => {
+  const read = () => { try { return JSON.parse(localStorage.getItem('wins')) || []; } catch (e) { return []; } };
+  const draw = () => {
+    const list = document.getElementById('history');
+    if (!list) return;
+    const rows = read().map((w) => {
+      const li = document.createElement('li');
+      li.append(Object.assign(document.createElement('span'), { textContent: w.name }), Object.assign(document.createElement('b'), { textContent: `+${w.points}` }));
+      return li;
+    });
+    list.replaceChildren(...rows);
+    if (!rows.length) list.textContent = 'No wins yet. Play a game!';
+  };
+  window.celebrate = (name, points) => {
+    if (!(points > 0)) return;
+    try { localStorage.setItem('wins', JSON.stringify([{ name, points }, ...read()].slice(0, 5))); } catch (e) {}
+    draw();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    for (let i = 0; i < 40; i++) {
+      const p = document.createElement('i');
+      p.className = 'confetti';
+      p.style.cssText = `left:${Math.random() * 100}vw;background:hsl(${Math.random() * 360} 90% 65%);animation-delay:${Math.random() * .4}s`;
+      p.onanimationend = () => p.remove();
+      document.body.append(p);
+    }
+  };
+  draw();
+})();

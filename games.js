@@ -5,16 +5,16 @@
 const GAMES = [
   {
     id: 'mystery-box', name: 'Mystery Box', icon: 'MB', cls: 'chest', kind: 'box',
-    desc: 'Open a mystery box for a reward between 20 and 200 points.', range: '20 to 200 pts',
+    desc: 'Open a mystery box for a reward between 20 and 200 points.', range: '20 to 200 pts', chance: '3% jackpot',
     outcomes: [{ points: 20, weight: 40 }, { points: 50, weight: 30 }, { points: 100, weight: 18 }, { points: 150, weight: 9 }, { points: 200, weight: 3 }]
   },
   {
     id: 'tap-to-earn', name: 'Tap to Earn', icon: 'TE', cls: 'coin', kind: 'tap',
-    desc: 'Tap the coin for 10 seconds. One point per tap, up to 100.', range: '1 per tap, max 100'
+    desc: 'Tap the coin for 10 seconds. One point per tap, up to 100.', range: '1 per tap, max 100', chance: '10% lucky tap x3'
   },
   {
     id: 'balloon-pop', name: 'Balloon Pop', icon: 'BP', cls: 'dice', kind: 'balloon',
-    desc: 'Pop as many balloons as you can in 30 seconds. Up to 100 points.', range: '5 per balloon, max 100'
+    desc: 'Pop as many balloons as you can in 30 seconds. Up to 100 points.', range: '5 per balloon, max 100', chance: '12% gold balloon x3'
   },
   {
     // The wheel has its own page. The prizes and odds are set in spin.html.
@@ -58,7 +58,7 @@ function buildCards() {
         </div>
       </div>
       <div class="game-chips">
-        <span class="chip">${g.range}</span>
+        <span class="chip">${g.range}</span>${g.chance ? `<span class="chip lucky">${g.chance}</span>` : ''}
         <span class="chip">${window.Limits.LIMIT} plays per 24h</span>
       </div>
       <div class="cooldown">
@@ -171,6 +171,7 @@ function showWin(game, points) {
     ? `+${points} points added. ${left} play${left === 1 ? '' : 's'} left.`
     : 'No points this time.';
   window.Blossom.toast(`${game.name}: +${points} points!`);
+  window.celebrate?.(game.name, points);
 }
 
 // Timed rounds: use one play before the round starts. False if it cannot start.
@@ -205,7 +206,8 @@ function startBox(game) {
       <span class="box-lid"></span>
       <span class="box-body" id="boxBody">?</span>
     </button>
-    <p class="stage-hint">Tap the box to open it</p>`;
+    <p class="stage-hint">Tap the box to open it</p>
+    <ul class="odds-list">${game.outcomes.map(o => `<li><span>${o.points} pts</span><b>${o.weight}%</b></li>`).join('')}</ul>`;
 
   const btn = $('boxBtn');
   btn.addEventListener('click', async () => {
@@ -232,7 +234,7 @@ function startTap(game) {
   const stage = $('playStage');
   stage.innerHTML = `
     <div class="round-hud">
-      <div><b id="tapCount">0</b><span>taps</span></div>
+      <div><b id="tapCount">0</b><span>score</span></div>
       <div><b id="tapTime">10.0s</b><span>left</span></div>
     </div>
     <div class="cooldown-track round-bar"><span class="cooldown-fill" id="tapBar" style="width:100%"></span></div>
@@ -265,7 +267,9 @@ function startTap(game) {
 
   coin.addEventListener('click', () => {
     if (!running || coin.disabled) return;
-    taps++;
+    const lucky = Math.random() < 0.1;
+    taps += lucky ? 3 : 1;
+    coin.textContent = lucky ? '+3!' : 'Tap';
     $('tapCount').textContent = taps;
   });
 }
@@ -299,9 +303,14 @@ function startBalloon(game) {
       b.style.left = `${6 + Math.random() * 82}%`;
       b.style.background = `radial-gradient(circle at 35% 30%, #fff 0 8%, ${BALLOON_COLORS[Math.floor(Math.random() * BALLOON_COLORS.length)]} 40%, #1d2028 140%)`;
       b.style.animationDuration = `${3 + Math.random() * 1.6}s`;
+      const gold = Math.random() < 0.12;
+      if (gold) {
+        b.style.background = 'radial-gradient(circle at 35% 30%, #fff 0 8%, #ffd700 40%, #8a6500 140%)';
+        b.style.boxShadow = '0 0 18px #ffd700';
+      }
       b.addEventListener('click', () => {
         if (b.classList.contains('popped') || Date.now() > endAt) return;
-        pops++;
+        pops += gold ? 3 : 1;
         $('popCount').textContent = pops;
         b.classList.add('popped');
         setTimeout(() => b.remove(), 140);

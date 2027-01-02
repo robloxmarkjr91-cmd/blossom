@@ -213,6 +213,7 @@
       $('result').textContent = `+${prize.points} points`;
       $('result').classList.add('win');
       Blossom.toast(`You won ${prize.points} points!`);
+      window.celebrate?.('Spin the Wheel', prize.points);
     } catch (err) {
       console.error(err);
       Blossom.toast('Could not spin right now. Please try again.');
